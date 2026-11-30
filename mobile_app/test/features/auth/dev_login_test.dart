@@ -46,7 +46,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(auth.passwordLogins, [('dev@x.test', 'dev-pass')]);
-    expect(find.text('نوع العرض'), findsOneWidget); // عاد إلى «إعلان جديد»
+    expect(find.text('بيانات الإعلان'), findsOneWidget); // عاد إلى «إعلان جديد»
   });
 
   testWidgets('كلمة مرور خاطئة تعرض رسالة ولا تفتح جلسة', (tester) async {

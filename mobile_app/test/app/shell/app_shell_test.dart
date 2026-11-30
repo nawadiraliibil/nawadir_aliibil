@@ -105,7 +105,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('أضف إعلان'));
     await tester.pumpAndSettle();
 
-    expect(find.text('نوع العرض'), findsOneWidget);
+    expect(find.text('بيانات الإعلان'), findsOneWidget);
     expect(find.byType(AppNavBar).hitTestable(), findsNothing);
 
     // `tester.pageBack()` يبحث عن تلميح إنجليزي، والتطبيق عربي.

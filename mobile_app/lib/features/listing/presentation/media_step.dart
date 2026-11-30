@@ -7,49 +7,39 @@ import '../../../core/errors/error_messages.dart';
 import '../../../core/settings/settings_repository.dart';
 import '../../../core/widgets/app_note.dart';
 import '../application/media_controller.dart';
-import '../application/post_controller.dart';
 import '../data/media_backend.dart';
 import 'media_image.dart';
-import 'step_widgets.dart';
 
-/// D07 — صور الإعلان وفيديوه. الفيديو يظهر فقط عند `media.video_enabled` في
-/// الإعدادات المنشورة (معطل افتراضيًا)؛ دونه تبقى الخطوة صورًا فقط.
-class MediaStep extends ConsumerStatefulWidget {
-  const MediaStep({super.key, required this.onSaveDraft});
-
-  final Future<void> Function() onSaveDraft;
-
-  @override
-  ConsumerState<MediaStep> createState() => _MediaStepState();
+/// سبب منع المتابعة من الصور إن وُجد (رفع جارٍ، صورة فاشلة، أو أقل من الحد
+/// الأدنى)، وإلا `null`.
+String? mediaBlocker(WidgetRef ref) {
+  final media = ref.read(publishedSettingsProvider).requireValue.media;
+  final state = ref.read(mediaControllerProvider);
+  if (state.anyBusy) return "انتظر اكتمال رفع الصور.";
+  if (state.items.any((i) => i.stage != MediaStage.ready)) {
+    return "احذف الصور التي تعذّر قبولها أو أعد محاولة رفعها.";
+  }
+  if (state.readyImageCount < media.imagesMin) {
+    return media.imagesMin == 1
+        ? "أضف صورة الغلاف."
+        : "أضف ${media.imagesMin} صور على الأقل.";
+  }
+  return null;
 }
 
-class _MediaStepState extends ConsumerState<MediaStep> {
-  String? _blocker;
-  bool _arranging = false;
+/// D07 — قسم صور الإعلان وفيديوه داخل صفحة النشر الثانية. الفيديو يظهر فقط
+/// عند `media.video_enabled` في الإعدادات المنشورة (معطل افتراضيًا).
+/// [blocker] رسالة منع تعرضها الصفحة الأم تحت الشبكة.
+class MediaSection extends ConsumerStatefulWidget {
+  const MediaSection({super.key, this.blocker});
 
-  Future<void> _continue() async {
-    final media = ref.read(publishedSettingsProvider).requireValue.media;
-    final state = ref.read(mediaControllerProvider);
-    String? block;
-    if (state.anyBusy) {
-      block = 'انتظر اكتمال رفع الصور.';
-    } else if (state.items.any((i) => i.stage != MediaStage.ready)) {
-      block = 'احذف الصور التي تعذّر قبولها أو أعد محاولة رفعها.';
-    } else if (state.readyImageCount < media.imagesMin) {
-      block = media.imagesMin == 1
-          ? 'أضف صورة الغلاف.'
-          : 'أضف ${media.imagesMin} صور على الأقل.';
-    }
-    setState(() => _blocker = block);
-    if (block != null) return;
+  final String? blocker;
 
-    setState(() => _arranging = true);
-    final ok = await ref.read(mediaControllerProvider.notifier).arrange();
-    if (!mounted) return;
-    setState(() => _arranging = false);
-    if (ok) ref.read(postControllerProvider.notifier).goTo(PostStep.contact);
-  }
+  @override
+  ConsumerState<MediaSection> createState() => _MediaSectionState();
+}
 
+class _MediaSectionState extends ConsumerState<MediaSection> {
   Future<void> _add({required bool canAddImages}) async {
     final media = ref.read(publishedSettingsProvider).requireValue.media;
     final videoAllowed =
@@ -164,9 +154,8 @@ class _MediaStepState extends ConsumerState<MediaStep> {
         : '${media.imagesMin}–${media.imagesMax} صور';
     final videoMb = (media.videoMaxBytes / (1024 * 1024)).round();
 
-    return StepFrame(
-      onContinue: _continue,
-      onSaveDraft: widget.onSaveDraft,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           videoEnabled
@@ -212,11 +201,10 @@ class _MediaStepState extends ConsumerState<MediaStep> {
           const SizedBox(height: 8),
           AppNote(errorMessage(state.error!), kind: AppNoteKind.error),
         ],
-        if (_blocker != null) ...[
+        if (widget.blocker != null) ...[
           const SizedBox(height: 8),
-          AppNote(_blocker!, kind: AppNoteKind.error),
+          AppNote(widget.blocker!, kind: AppNoteKind.error),
         ],
-        if (_arranging) const LinearProgressIndicator(),
       ],
     );
   }

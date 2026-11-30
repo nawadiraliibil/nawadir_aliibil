@@ -90,7 +90,7 @@ void main() {
     expect(find.text('إعلان منشور'), findsOneWidget);
     expect(find.text('عرض الإعلان'), findsOneWidget);
     expect(find.text('تعديل'), findsOneWidget);
-    expect(find.text('تجديد الظهور'), findsOneWidget);
+    expect(find.text('تحديث الظهور'), findsOneWidget);
     expect(find.text('إيقاف الإعلان وأرشفته'), findsOneWidget);
     expect(find.text('حذف'), findsNothing);
   });
@@ -105,10 +105,10 @@ void main() {
       },
     });
     await _open(tester, _row('p'), rpc: rpc);
-    await tester.tap(find.text('تجديد الظهور'));
+    await tester.tap(find.text('تحديث الظهور'));
     await tester.pumpAndSettle();
     expect(calls, ['p']);
-    expect(find.text('جُدد ظهور إعلانك.'), findsOneWidget);
+    expect(find.text('حُدّث ظهور إعلانك.'), findsOneWidget);
   });
 
   testWidgets('منشور: الأرشفة بتأكيد تستدعي archive_listing، والإلغاء لا', (

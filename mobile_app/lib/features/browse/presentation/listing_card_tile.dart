@@ -95,16 +95,15 @@ class ListingCardTile extends ConsumerWidget {
             ),
           ),
         ),
-        PositionedDirectional(
-          top: 10,
-          start: 10,
-          child: AppBadge(
-            label: card.isAuction ? 'مزاد حضوري' : 'سعر محدد',
-            kind: card.isAuction
-                ? AppBadgeKind.auction
-                : AppBadgeKind.fixedPrice,
+        if (card.isAuction)
+          const PositionedDirectional(
+            top: 10,
+            start: 10,
+            child: AppBadge(
+              label: 'مزاد حضوري',
+              kind: AppBadgeKind.auction,
+            ),
           ),
-        ),
         if (showFavorite)
           PositionedDirectional(
             top: 4,

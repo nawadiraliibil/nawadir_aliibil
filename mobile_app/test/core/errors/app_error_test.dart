@@ -76,13 +76,13 @@ void main() {
     expect(identical(AppError.from(original), original), isTrue);
   });
 
-  test('رسالة تجديد الظهور تحمل الموعد', () {
+  test('رسالة تحديث الظهور تحمل الموعد', () {
     final msg = errorMessage(
       const AppError(
         AppErrorCode.bumpTooEarly,
         details: {'eligible_at': '2026-11-23T17:32:11+00:00'},
       ),
     );
-    expect(msg, startsWith('يمكنك تجديد الظهور بعد'));
+    expect(msg, startsWith('يمكنك تحديث الظهور بعد'));
   });
 }

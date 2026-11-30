@@ -20,21 +20,28 @@ Future<void> _openMediaStep(
   required FakeMediaBackend backend,
   required FakePhotoSource photos,
 }) async {
+  tester.view.physicalSize = const Size(800, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   final server = FakeListingServer();
   await pumpApp(
     tester,
     auth: FakeAuthBackend(signedIn: true),
-    rpc: FakeRpc(server.handlers),
+    rpc: FakeRpc({
+      ...server.handlers,
+      'get_my_account': (_) => fixture('account-ready'),
+    }),
     media: backend,
     photos: photos,
   );
   await tester.tap(find.bySemanticsLabel('أضف إعلان'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('سعر محدد'));
-  await tester.pumpAndSettle();
-  ProviderScope.containerOf(
+  // صفحة النشر الثانية تأتي بعد حفظ الأولى: المسودة موجودة في الخادم.
+  final post = ProviderScope.containerOf(
     tester.element(find.byType(Scaffold).last),
-  ).read(postControllerProvider.notifier).goTo(PostStep.media);
+  ).read(postControllerProvider.notifier);
+  await post.save({'offer_type'});
+  post.goTo(PostStep.finish);
   await tester.pumpAndSettle();
 }
 
@@ -54,16 +61,16 @@ void main() {
       backend: FakeMediaBackend(),
       photos: FakePhotoSource(gallery: [_img(1)]),
     );
-    expect(find.text('5 / 7'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
     expect(find.textContaining('3–10 صور'), findsOneWidget);
 
-    await tester.tap(find.text('متابعة'));
+    await tester.tap(find.text('نشر الإعلان'));
     await tester.pumpAndSettle();
     expect(find.text('أضف 3 صور على الأقل.'), findsOneWidget);
 
     await _addFromGallery(tester);
     expect(find.bySemanticsLabel(RegExp('صورة 1 من 1')), findsOneWidget);
-    await tester.tap(find.text('متابعة'));
+    await tester.tap(find.text('نشر الإعلان'));
     await tester.pumpAndSettle();
     expect(find.text('أضف 3 صور على الأقل.'), findsOneWidget);
   });
@@ -80,12 +87,16 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('جاهزة')), findsNWidgets(3));
     expect(find.text('غلاف'), findsOneWidget);
 
-    await tester.tap(find.text('متابعة'));
+    // النشر يتطلب رقم تواصل وإقرارًا؛ الصور وحدها لا تكفي.
+    final post = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).last),
+    ).read(postControllerProvider.notifier);
+    post.setAll({'contact_phone': '0500000009', 'owner_declaration': true});
+    await tester.tap(find.text('نشر الإعلان'));
     await tester.pumpAndSettle();
 
     expect(backend.lastArrangedIds, ['media-1', 'media-2', 'media-3']);
     expect(backend.lastCoverId, 'media-1');
-    expect(find.text('رقم التواصل'), findsOneWidget);
   });
 
   testWidgets('ملف غير مدعوم يظهر تنبيهه ولا يرسل', (tester) async {
@@ -113,7 +124,7 @@ void main() {
     await _addFromGallery(tester);
     expect(find.text('الملف تالف.'), findsOneWidget);
 
-    await tester.tap(find.text('متابعة'));
+    await tester.tap(find.text('نشر الإعلان'));
     await tester.pumpAndSettle();
     expect(find.textContaining('احذف الصور التي تعذّر قبولها'), findsOneWidget);
     expect(backend.lastArrangedIds, isNull);
@@ -126,7 +137,7 @@ void main() {
     expect(backend.calls, contains('remove:media-2'));
     expect(find.text('الملف تالف.'), findsNothing);
     // بقيت صورتان: أقل من الحد الأدنى.
-    await tester.tap(find.text('متابعة'));
+    await tester.tap(find.text('نشر الإعلان'));
     await tester.pumpAndSettle();
     expect(find.text('أضف 3 صور على الأقل.'), findsOneWidget);
   });
@@ -204,7 +215,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('غلاف'), findsOneWidget);
 
-    await tester.tap(find.text('متابعة'));
+    ProviderScope.containerOf(tester.element(find.byType(Scaffold).last))
+        .read(postControllerProvider.notifier)
+        .setAll({'contact_phone': '0500000009', 'owner_declaration': true});
+    await tester.tap(find.text('نشر الإعلان'));
     await tester.pumpAndSettle();
     expect(backend.lastCoverId, 'media-3');
   });

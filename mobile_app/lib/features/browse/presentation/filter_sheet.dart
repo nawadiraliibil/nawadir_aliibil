@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/config/feature_flags.dart';
 import '../../../core/format/digits.dart';
 import '../../../core/widgets/section_title.dart';
 import '../../../core/settings/published_settings.dart';
@@ -259,36 +260,39 @@ class _FilterSheetState extends ConsumerState<FilterSheet> {
                     ),
                   ]),
                   gap(),
-                  const SectionTitle('نوع العرض'),
-                  gap(10),
-                  chips([
-                    ChoiceChip(
-                      label: const Text('الكل'),
-                      selected: _f.offerType == null,
-                      onSelected: (_) =>
-                          setState(() => _f = _f.copyWith(offerType: null)),
-                    ),
-                    ChoiceChip(
-                      label: const Text('سعر محدد'),
-                      selected: _f.offerType == 'FIXED_PRICE',
-                      onSelected: (_) => setState(
-                        () => _f = _f.copyWith(offerType: 'FIXED_PRICE'),
+                  // دون المزاد لا يبقى إلا نوع واحد، فيُخفى القسم كله.
+                  if (kInPersonAuctionEnabled) ...[
+                    const SectionTitle('نوع العرض'),
+                    gap(10),
+                    chips([
+                      ChoiceChip(
+                        label: const Text('الكل'),
+                        selected: _f.offerType == null,
+                        onSelected: (_) =>
+                            setState(() => _f = _f.copyWith(offerType: null)),
                       ),
-                    ),
-                    ChoiceChip(
-                      key: const ValueKey('sheet-type-auction'),
-                      label: const Text('مزاد حضوري'),
-                      selected: _f.offerType == 'IN_PERSON_AUCTION',
-                      onSelected: pricing
-                          ? null
-                          : (_) => setState(
-                              () => _f = _f.copyWith(
-                                offerType: 'IN_PERSON_AUCTION',
+                      ChoiceChip(
+                        label: const Text('سعر محدد'),
+                        selected: _f.offerType == 'FIXED_PRICE',
+                        onSelected: (_) => setState(
+                          () => _f = _f.copyWith(offerType: 'FIXED_PRICE'),
+                        ),
+                      ),
+                      ChoiceChip(
+                        key: const ValueKey('sheet-type-auction'),
+                        label: const Text('مزاد حضوري'),
+                        selected: _f.offerType == 'IN_PERSON_AUCTION',
+                        onSelected: pricing
+                            ? null
+                            : (_) => setState(
+                                () => _f = _f.copyWith(
+                                  offerType: 'IN_PERSON_AUCTION',
+                                ),
                               ),
-                            ),
-                    ),
-                  ]),
-                  gap(),
+                      ),
+                    ]),
+                    gap(),
+                  ],
                   const SectionTitle('العمر · بالأشهر'),
                   gap(10),
                   _RangeRow(

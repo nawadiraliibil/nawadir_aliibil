@@ -181,7 +181,7 @@ void main() {
     expect(find.text('لا توجد إعلانات بعد'), findsOneWidget);
     await tester.tap(find.text('إعلان جديد'));
     await tester.pumpAndSettle();
-    expect(find.text('نوع العرض'), findsOneWidget);
+    expect(find.text('بيانات الإعلان'), findsOneWidget);
   });
 
   testWidgets('فشل التحميل يعرض إعادة المحاولة', (tester) async {
@@ -315,8 +315,8 @@ void main() {
     await tester.tap(find.text('متابعة التحرير'));
     await tester.pumpAndSettle();
 
-    // المعالج يبدأ من بيانات الإبل والحقول معبأة من الخادم.
-    expect(find.text('2 / 7'), findsOneWidget);
+    // المعالج يبدأ من صفحة البيانات والحقول معبأة من الخادم.
+    expect(find.text('1 / 2'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'ناقة مجاهيم للبيع'), findsOneWidget);
     expect(
       tables.requests,
@@ -325,10 +325,10 @@ void main() {
     expect(server.createCalls, 0); // لا مسودة جديدة
 
     // لم يتغير شيء: لا حفظ زائد، والمتابعة تنتقل (الحقول صالحة).
-    await tester.tap(find.text('متابعة'));
+    await tester.tap(find.text('التالي: الصور والتواصل'));
     await tester.pumpAndSettle();
     expect(server.patches, isEmpty);
-    expect(find.text('3 / 7'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
   });
 
   testWidgets('تعديل إعلان منشور: start_listing_edit ثم المعالج بالبيانات', (

@@ -14,9 +14,9 @@ import '../application/media_controller.dart';
 import '../application/post_controller.dart';
 import '../data/draft_form.dart';
 import '../data/listing_repository.dart';
-import 'media_step.dart';
+import 'finish_step.dart';
+import 'preview_step.dart' show SentView;
 import 'post_steps.dart';
-import 'preview_step.dart';
 import 'step_widgets.dart' show PostStepper;
 
 enum _LeaveChoice { save, keepEditing, discard }
@@ -69,14 +69,8 @@ class _Wizard extends ConsumerWidget {
   const _Wizard();
 
   static const _titles = {
-    PostStep.offer: 'نوع العرض',
-    PostStep.data: 'بيانات الإبل',
-    PostStep.description: 'الوصف والحالة الصحية',
-    PostStep.location: 'موقع الإعلان',
-    PostStep.details: 'تفاصيل العرض',
-    PostStep.media: 'صور الإعلان والفيديو',
-    PostStep.contact: 'رقم التواصل',
-    PostStep.preview: 'معاينة الإعلان',
+    PostStep.details: 'بيانات الإعلان',
+    PostStep.finish: 'الصور والنشر',
   };
 
   @override
@@ -96,7 +90,7 @@ class _Wizard extends ConsumerWidget {
     }
 
     Future<void> back() async {
-      if (state.step != PostStep.offer) {
+      if (state.step != PostStep.details) {
         post.goTo(PostStep.values[state.step.index - 1]);
         return;
       }
@@ -161,14 +155,8 @@ class _Wizard extends ConsumerWidget {
 
   Widget _stepView(PostStep step, Future<void> Function() saveDraft) =>
       switch (step) {
-        PostStep.offer => OfferStep(onSaveDraft: saveDraft),
-        PostStep.data => DataStep(onSaveDraft: saveDraft),
-        PostStep.description => DescriptionStep(onSaveDraft: saveDraft),
-        PostStep.location => LocationStep(onSaveDraft: saveDraft),
         PostStep.details => DetailsStep(onSaveDraft: saveDraft),
-        PostStep.media => MediaStep(onSaveDraft: saveDraft),
-        PostStep.contact => ContactStep(onSaveDraft: saveDraft),
-        PostStep.preview => PreviewStep(onSaveDraft: saveDraft),
+        PostStep.finish => FinishStep(onSaveDraft: saveDraft),
       };
 }
 

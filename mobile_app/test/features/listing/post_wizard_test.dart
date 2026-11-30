@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nawadir_aliibil/core/config/feature_flags.dart';
 import 'package:nawadir_aliibil/features/listing/application/post_controller.dart';
 import 'package:nawadir_aliibil/core/settings/published_settings.dart';
 import 'package:nawadir_aliibil/features/listing/data/draft_form.dart';
@@ -80,17 +81,17 @@ Future<void> _tap(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _fillData(WidgetTester tester) async {
-  await _type(tester, 'عنوان الإعلان', 'ناقة وضح أصيلة للبيع');
+/// الحقول الإلزامية فقط في الصفحة الأولى (سعر محدد).
+Future<void> _fillRequired(WidgetTester tester) async {
   await _pick(tester, 'السلالة', 'الوضح');
   await _pickString(tester, 'الجنس', 'أنثى');
   await _type(tester, 'العمر · شهر', '٣٦');
+  await _pick(tester, 'المنطقة', 'الرياض');
+  await _pick(tester, 'المدينة', 'الدرعية');
+  await _type(tester, 'السعر المطلوب · ريال', '48,000');
 }
 
-Future<void> _fillDescription(WidgetTester tester) async {
-  await _type(tester, 'الوصف', 'ناقة هادئة الطباع ومعتادة على الحلب');
-  await _type(tester, 'الحالة الصحية والعيوب', 'لا توجد عيوب معروفة');
-}
+const _next = 'التالي: الصور والتواصل';
 
 void main() {
   group('نموذج المسودة', () {
@@ -143,6 +144,39 @@ void main() {
       expect(DraftValidation.parsePrice('-5'), isNull);
       expect(DraftValidation.price(const DraftForm({'price': 0})), isNotEmpty);
       expect(DraftValidation.price(const DraftForm({'price': 25000})), isEmpty);
+    });
+
+    test('العنوان والوصف والحالة الصحية اختيارية، وما يُكتب منها يُتحقق منه', () {
+      const bare = DraftForm({'breed_id': 2, 'sex': 'FEMALE', 'age_months': 36});
+      expect(DraftValidation.data(bare, s), isEmpty);
+      expect(DraftValidation.description(bare, s), isEmpty);
+      expect(
+        DraftValidation.description(bare.set('description', 'قصير'), s),
+        contains('description'),
+      );
+    });
+
+    test('الإكمال التلقائي يملأ الفارغ ولا يستبدل ما كتبه المعلن', () {
+      const form = DraftForm({
+        'breed_id': 2,
+        'sex': 'FEMALE',
+        'age_months': 36,
+        'region_id': 1,
+        'city_id': 2,
+        'offer_type': DraftForm.offerFixed,
+      });
+      final d = DraftValidation.defaults(form, s);
+      expect((d['title'] as String).length, greaterThanOrEqualTo(10));
+      expect((d['title'] as String).length, lessThanOrEqualTo(80));
+      expect((d['description'] as String).length, greaterThanOrEqualTo(20));
+      expect(d['health_notes'], isNotEmpty);
+
+      final own = form.setAll({
+        'title': 'عنواني الخاص للإعلان',
+        'description': 'وصفي الخاص للإعلان كاملًا',
+        'health_notes': 'سليمة',
+      });
+      expect(DraftValidation.defaults(own, s), isEmpty);
     });
 
     test('بيانات الإبل: حدود العنوان والعمر و«أخرى» تتطلب اسم السلالة', () {
@@ -253,85 +287,92 @@ void main() {
     });
   });
 
-  testWidgets('اختيار نوع العرض ينشئ المسودة ويحفظ النوع بمعرف طلب واحد', (
+  testWidgets('الصفحة الأولى: الحقول الإلزامية ظاهرة والاختيارية مطوية', (
     tester,
   ) async {
-    final server = await _openWizard(tester);
-    expect(find.text('نوع العرض'), findsOneWidget);
-    expect(find.text('1 / 7'), findsOneWidget);
-
-    await _tap(tester, 'سعر محدد');
-
-    expect(server.createCalls, 1);
-    expect(server.patches, [
-      {'offer_type': 'FIXED_PRICE'},
-    ]);
-    expect(find.text('بيانات الإبل'), findsOneWidget);
-    expect(find.text('2 / 7'), findsOneWidget);
+    await _openWizard(tester);
+    expect(find.text('بيانات الإعلان'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
+    expect(_field<DropdownButtonFormField<int>>('السلالة'), findsOneWidget);
+    expect(_field<TextField>('السعر المطلوب · ريال'), findsOneWidget);
+    // «سعر محدد» افتراضي دون سؤال، و«مزاد حضوري» موقوف بعلَم الميزة.
+    expect(find.text('مزاد حضوري'), findsNothing);
+    // الاختياري مطوي ويُعلَّم بأنه اختياري.
+    expect(find.text('تفاصيل إضافية · اختياري'), findsOneWidget);
+    expect(_field<TextField>('عنوان الإعلان'), findsNothing);
   });
 
-  testWidgets('مسار السعر المحدد كاملًا يحفظ كل خطوة برقعة صحيحة', (
+  testWidgets('الحقول الإلزامية وحدها تكفي للانتقال، دون عنوان ولا وصف', (
     tester,
   ) async {
     final server = await _openWizard(tester);
-    await _tap(tester, 'سعر محدد');
 
-    // متابعة فارغة: تعرض الأخطاء ولا تحفظ.
-    await _tap(tester, 'متابعة');
-    expect(server.patches, hasLength(1));
-    expect(find.textContaining('عنوان الإعلان من'), findsOneWidget);
+    // متابعة فارغة: تعرض الأخطاء ولا تحفظ شيئًا.
+    await _tap(tester, _next);
+    expect(server.createCalls, 0);
     expect(find.text('اختر السلالة.'), findsOneWidget);
+    expect(find.text('اختر الجنس.'), findsOneWidget);
+    // لا خطأ لحقول اختيارية.
+    expect(find.textContaining('عنوان الإعلان من'), findsNothing);
 
-    await _fillData(tester);
-    await _tap(tester, 'متابعة');
-    expect(server.patches[1], {
-      'title': 'ناقة وضح أصيلة للبيع',
+    await _fillRequired(tester);
+    await _tap(tester, _next);
+
+    expect(server.createCalls, 1);
+    expect(server.patches, hasLength(1));
+    expect(server.patches.single, {
+      'offer_type': 'FIXED_PRICE',
       'breed_id': 2,
       'sex': 'FEMALE',
       'age_months': 36,
+      'region_id': 1,
+      'city_id': 2,
+      'price': 48000,
     });
+    expect(find.text('الصور والنشر'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
+  });
 
-    await _fillDescription(tester);
-    await _tap(tester, 'متابعة');
-    expect(server.patches[2].keys, {'description', 'health_notes'});
+  testWidgets('التفاصيل الاختيارية تُحفظ إن كُتبت', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final server = await _openWizard(tester);
+    await _fillRequired(tester);
+    await _tap(tester, 'تفاصيل إضافية · اختياري');
+    await _type(tester, 'عنوان الإعلان', 'ناقة وضح أصيلة للبيع');
+    await _type(tester, 'اللون', 'وضح');
+    await _tap(tester, _next);
+    expect(
+      server.patches.single,
+      containsPair('title', 'ناقة وضح أصيلة للبيع'),
+    );
+    expect(server.patches.single, containsPair('color', 'وضح'));
+  });
 
-    await _pick(tester, 'المنطقة', 'الرياض');
-    await _pick(tester, 'المدينة', 'الدرعية');
-    await _tap(tester, 'متابعة');
-    expect(server.patches[3], {'region_id': 1, 'city_id': 2});
+  testWidgets('عنوان اختياري قصير جدًا يُبلَّغ عنه ولا يمنع إن حُذف', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final server = await _openWizard(tester);
+    await _fillRequired(tester);
+    await _tap(tester, 'تفاصيل إضافية · اختياري');
+    await _type(tester, 'عنوان الإعلان', 'قصير');
+    await _tap(tester, _next);
+    expect(find.textContaining('عنوان الإعلان من'), findsOneWidget);
+    expect(server.patches, isEmpty);
 
-    // السعر.
-    await _tap(tester, 'متابعة');
-    expect(find.textContaining('أدخل مبلغًا موجبًا'), findsOneWidget);
-    await _type(tester, 'السعر المطلوب · ريال', '48,000');
-    await _tap(tester, 'متابعة');
-    expect(server.patches[4], {'price': 48000});
-
-    // الصور: خطوة مؤقتة تتيح المتابعة.
-    expect(find.text('5 / 7'), findsOneWidget);
-    await tester.tap(find.text('إضافة صور'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('من المعرض'));
-    await tester.pumpAndSettle();
-    await _tap(tester, 'متابعة');
-
-    // التواصل: رقم اتصال ورقم واتساب مختلفان.
-    await _type(tester, 'رقم الاتصال', '٠٥٠٠٠٠٠٠٠٩');
-    await _type(tester, 'رقم واتساب', '٠٥٠٠٠٠٠٠١٠');
-    await _tap(tester, 'معاينة الإعلان');
-    expect(server.patches[5], {
-      'contact_phone': '0500000009',
-      'contact_whatsapp_phone': '0500000010',
-    });
-    expect(find.text('7 / 7'), findsOneWidget);
-    expect(server.createCalls, 1);
+    await _type(tester, 'عنوان الإعلان', '');
+    await _tap(tester, _next);
+    expect(find.text('2 / 2'), findsOneWidget);
   });
 
   testWidgets('السلالة «أخرى» تظهر حقل الاسم وتخفيه عند تغيير السلالة', (
     tester,
   ) async {
     await _openWizard(tester);
-    await _tap(tester, 'سعر محدد');
 
     await _pick(tester, 'السلالة', 'أخرى');
     expect(_field<TextField>('اسم السلالة'), findsOneWidget);
@@ -345,89 +386,79 @@ void main() {
     expect(_field<TextField>('اسم السلالة'), findsNothing);
   });
 
-  testWidgets('مسار المزاد: موعد مستقبلي ومكان ومدينة', (tester) async {
+  testWidgets('مسار المزاد: موعد مستقبلي ومكان وموقع على الخريطة', (
+    tester,
+  ) async {
     // شاشة طويلة ليظهر كل الحقول دون تمرير.
-    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final server = await _openWizard(tester);
     await _tap(tester, 'مزاد حضوري');
-    await _fillData(tester);
-    await _tap(tester, 'متابعة');
-    await _fillDescription(tester);
-    await _tap(tester, 'متابعة');
+    await _pick(tester, 'السلالة', 'الوضح');
+    await _pickString(tester, 'الجنس', 'أنثى');
+    await _type(tester, 'العمر · شهر', '٣٦');
     await _pick(tester, 'المنطقة', 'الرياض');
     await _pick(tester, 'المدينة', 'الدرعية');
-    await _tap(tester, 'متابعة');
 
-    // خطوة المزاد لا تعرض حقل السعر.
+    // نوع المزاد لا يعرض حقل السعر.
     expect(_field<TextField>('مكان المزاد'), findsOneWidget);
     expect(find.textContaining('السعر المطلوب'), findsNothing);
 
-    await _tap(tester, 'متابعة');
+    await _tap(tester, _next);
+    expect(find.text('اكتب اسم المكان أو العنوان.'), findsOneWidget);
     expect(find.text('اختر تاريخًا ووقتًا قادمين.'), findsOneWidget);
-    expect(
-      server.patches.where((p) => p.containsKey('auction_venue')),
-      isEmpty,
-    );
+    expect(find.text('حدد موقع المزاد على الخريطة.'), findsOneWidget);
+    expect(server.patches, isEmpty);
 
     await _type(tester, 'مكان المزاد', 'سوق الإبل');
     // منتقيا التاريخ والوقت (حواران من Material) لا يُختبران هنا؛ نضبط الموعد
     // بما يضبطانه: لحظة UTC محسوبة من تاريخ ووقت بتوقيت السعودية.
     ProviderScope.containerOf(tester.element(find.byType(Scaffold).last))
         .read(postControllerProvider.notifier)
-        .set(
-          'auction_starts_at',
-          DraftValidation.auctionMoment(DateTime(2099, 1, 5), 18, 30),
-        );
+      ..set(
+        'auction_starts_at',
+        DraftValidation.auctionMoment(DateTime(2099, 1, 5), 18, 30),
+      )
+      ..setAll({'auction_lat': 24.713552, 'auction_lng': 46.675297});
     await tester.pumpAndSettle();
     expect(find.text('5/1/2099'), findsOneWidget);
     expect(find.text('6:30 م'), findsOneWidget);
-    // بلا موقع على الخريطة لا انتقال: الزر يفتح الخريطة (لا تُختبر هنا).
-    await _tap(tester, 'متابعة');
-    expect(find.text('حدد موقع المزاد على الخريطة.'), findsOneWidget);
-    expect(find.byKey(const ValueKey('pick-location')), findsOneWidget);
-    expect(
-      server.patches.where((p) => p.containsKey('auction_venue')),
-      isEmpty,
-    );
-    ProviderScope.containerOf(tester.element(find.byType(Scaffold).last))
-        .read(postControllerProvider.notifier)
-        .setAll({'auction_lat': 24.713552, 'auction_lng': 46.675297});
-    await tester.pump();
     expect(find.byKey(const ValueKey('location-preview')), findsOneWidget);
-    await _tap(tester, 'متابعة');
-    expect(server.patches.last, {
-      'auction_region_id': 1,
-      'auction_city_id': 2,
-      'auction_venue': 'سوق الإبل',
-      'auction_starts_at': '2099-01-05T15:30:00.000Z',
-      'auction_lat': 24.713552,
-      'auction_lng': 46.675297,
-    });
-    expect(find.text('5 / 7'), findsOneWidget);
-    // منتقيا التاريخ والوقت (حواران من Material) لا يُختبران هنا؛ نضبط الموعد    // بما يضبطانه: لحظة UTC محسوبة من تاريخ ووقت بتوقيت السعودية.    ProviderScope.containerOf(      tester.element(find.byType(Scaffold).last),    ).read(postControllerProvider.notifier).set(      'auction_starts_at',      DraftValidation.auctionMoment(DateTime(2099, 1, 5), 18, 30),    );    await tester.pumpAndSettle();    expect(find.text('5/1/2099'), findsOneWidget);    expect(find.text('6:30 م'), findsOneWidget);    await _tap(tester, 'متابعة');    expect(server.patches.last, {      'auction_region_id': 1,      'auction_city_id': 2,      'auction_venue': 'سوق الإبل',      'auction_starts_at': '2099-01-05T15:30:00.000Z',    });    expect(find.text('5 / 7'), findsOneWidget);
-  });
 
-  testWidgets('خطأ الخادم يعرض رسالته ويبقى في الخطوة ثم ينجح إعادة الحفظ', (
+    await _tap(tester, _next);
+    expect(server.patches.last, containsPair('auction_venue', 'سوق الإبل'));
+    expect(
+      server.patches.last,
+      containsPair('auction_starts_at', '2099-01-05T15:30:00.000Z'),
+    );
+    expect(find.text('2 / 2'), findsOneWidget);
+  }, skip: !kInPersonAuctionEnabled);
+
+  testWidgets('«مزاد حضوري» موقوف: لا يظهر خيار نوع العرض', (tester) async {
+    await _openWizard(tester);
+    expect(find.text('نوع العرض'), findsNothing);
+    expect(find.text('مزاد حضوري'), findsNothing);
+  }, skip: kInPersonAuctionEnabled);
+
+  testWidgets('خطأ الخادم يعرض رسالته ويبقى في الصفحة ثم ينجح إعادة الحفظ', (
     tester,
   ) async {
     final server = FakeListingServer();
     await _openWizard(tester, server: server);
-    await _tap(tester, 'سعر محدد');
-    await _fillData(tester);
+    await _fillRequired(tester);
 
     server.failNextSave = const PostgrestException(
       message: 'DRAFT_LIMIT_REACHED',
       code: 'P0001',
       details: '{"limit": 20}',
     );
-    await _tap(tester, 'متابعة');
+    await _tap(tester, _next);
     expect(find.textContaining('بلغت الحد الأقصى من المسودات'), findsOneWidget);
-    expect(find.text('بيانات الإبل'), findsOneWidget);
+    expect(find.text('بيانات الإعلان'), findsOneWidget);
 
-    await _tap(tester, 'متابعة');
-    expect(find.text('الوصف والحالة الصحية'), findsOneWidget);
+    await _tap(tester, _next);
+    expect(find.text('الصور والنشر'), findsOneWidget);
   });
 
   testWidgets('فشل الإنشاء ثم إعادة المحاولة لا ينشئ مسودة ثانية', (
@@ -454,62 +485,69 @@ void main() {
     await tester.tap(find.bySemanticsLabel('أضف إعلان'));
     await tester.pumpAndSettle();
 
-    await _tap(tester, 'سعر محدد');
-    expect(find.text('نوع العرض'), findsOneWidget); // بقي في الخطوة
-    await _tap(tester, 'سعر محدد');
-    expect(find.text('بيانات الإبل'), findsOneWidget);
+    await _fillRequired(tester);
+    await _tap(tester, _next);
+    expect(find.text('بيانات الإعلان'), findsOneWidget); // بقي في الصفحة
+    await _tap(tester, _next);
+    expect(find.text('الصور والنشر'), findsOneWidget);
     expect(server.createRequestIds, hasLength(2));
     expect(server.createRequestIds.toSet(), hasLength(1));
+  });
+
+  testWidgets('الرجوع من الصفحة الثانية يعيد إلى الأولى بما أُدخل', (
+    tester,
+  ) async {
+    await _openWizard(tester);
+    await _fillRequired(tester);
+    await _tap(tester, _next);
+    await tester.tap(find.byTooltip('رجوع'));
+    await tester.pumpAndSettle();
+    expect(find.text('بيانات الإعلان'), findsOneWidget);
+    expect(find.text('48000'), findsOneWidget);
   });
 
   testWidgets('المغادرة بلا تغييرات تغلق دون سؤال', (tester) async {
     await _openWizard(tester);
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
-    expect(find.text('نوع العرض'), findsNothing);
+    expect(find.text('حفظ المسودة؟'), findsNothing);
+    expect(find.text('بيانات الإعلان'), findsNothing);
   });
 
   testWidgets('المغادرة بتغييرات: D12 يحفظ أو يتجاهل أو يتابع التحرير', (
     tester,
   ) async {
     final server = await _openWizard(tester);
-    await _tap(tester, 'سعر محدد'); // الخطوة 2
-    await _type(tester, 'عنوان الإعلان', 'ناقة وضح أصيلة للبيع');
+    await _pickString(tester, 'الجنس', 'أنثى');
 
-    // رجوع إلى الخطوة 1 ثم مغادرة.
-    await tester.tap(find.byTooltip('رجوع'));
-    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
     expect(find.text('حفظ المسودة؟'), findsOneWidget);
 
     await tester.tap(find.text('متابعة التحرير'));
     await tester.pumpAndSettle();
-    expect(find.text('نوع العرض'), findsOneWidget);
+    expect(find.text('بيانات الإعلان'), findsOneWidget);
 
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('حفظ ومغادرة'));
     await tester.pumpAndSettle();
-    expect(server.patches.last, containsPair('title', 'ناقة وضح أصيلة للبيع'));
-    expect(find.text('نوع العرض'), findsNothing);
+    expect(server.patches.last, containsPair('sex', 'FEMALE'));
+    expect(find.text('بيانات الإعلان'), findsNothing);
   });
 
   testWidgets('تجاهل التغييرات يغادر دون حفظ', (tester) async {
     final server = await _openWizard(tester);
-    await _tap(tester, 'سعر محدد');
-    await _type(tester, 'عنوان الإعلان', 'عنوان لن يحفظ');
-    await tester.tap(find.byTooltip('رجوع'));
-    await tester.pumpAndSettle();
+    await _pickString(tester, 'الجنس', 'ذكر');
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('تجاهل التغييرات'));
     await tester.pumpAndSettle();
     expect(find.text('حفظ المسودة؟'), findsNothing);
-    expect(server.patches.any((p) => p.containsKey('title')), isFalse);
+    expect(server.patches.any((p) => p.containsKey('sex')), isFalse);
   });
 
-  testWidgets('لا تتجاوز الخطوات الحدود في عرض 320 مع تكبير النص', (
+  testWidgets('لا تتجاوز الصفحتان الحدود في عرض 320 مع تكبير النص', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 640);
@@ -521,7 +559,10 @@ void main() {
       tester.platformDispatcher.clearTextScaleFactorTestValue();
     });
     await _openWizard(tester);
-    await tester.tap(find.text('سعر محدد'));
+    expect(tester.takeException(), isNull);
+    ProviderScope.containerOf(tester.element(find.byType(Scaffold).last))
+        .read(postControllerProvider.notifier)
+        .goTo(PostStep.finish);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

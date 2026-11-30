@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nawadir_aliibil/core/config/env.dart';
+import 'package:nawadir_aliibil/core/config/feature_flags.dart';
 import 'package:nawadir_aliibil/core/errors/app_error.dart';
 import 'package:nawadir_aliibil/features/browse/data/listing_card.dart';
 import 'package:nawadir_aliibil/features/browse/domain/labels.dart';
@@ -178,44 +179,48 @@ void main() {
       expect(server.requests, hasLength(3));
     });
 
-    testWidgets('شريط «مزادات قريبة» يعرض المزاد القادم بتذكرة تفتح التفاصيل', (
-      tester,
-    ) async {
-      Map<String, dynamic> auction(int n, {required bool passed}) => _card(n)
-        ..['offer_type'] = 'IN_PERSON_AUCTION'
-        ..['price'] = null
-        ..['auction_passed'] = passed
-        ..['auction_starts_at'] = '2099-01-05T15:30:00+00:00';
-      final rpc = FakeRpc({
-        'search_listings': (_) => {
-          // المزاد القادم ليس أول القائمة، فالشريط يبرزه.
-          'items': [
-            _card(3),
-            auction(1, passed: false),
-            auction(2, passed: true),
-          ],
-          'next_cursor': null,
-        },
-        'get_listing': (_) => fixture('listing-detail'),
-      });
-      await pumpApp(tester, auth: FakeAuthBackend(signedIn: false), rpc: rpc);
+    testWidgets(
+      'شريط «مزادات قريبة» يعرض المزاد القادم بتذكرة تفتح التفاصيل',
+      (tester) async {
+        Map<String, dynamic> auction(int n, {required bool passed}) => _card(n)
+          ..['offer_type'] = 'IN_PERSON_AUCTION'
+          ..['price'] = null
+          ..['auction_passed'] = passed
+          ..['auction_starts_at'] = '2099-01-05T15:30:00+00:00';
+        final rpc = FakeRpc({
+          'search_listings': (_) => {
+            // المزاد القادم ليس أول القائمة، فالشريط يبرزه.
+            'items': [
+              _card(3),
+              auction(1, passed: false),
+              auction(2, passed: true),
+            ],
+            'next_cursor': null,
+          },
+          'get_listing': (_) => fixture('listing-detail'),
+        });
+        await pumpApp(tester, auth: FakeAuthBackend(signedIn: false), rpc: rpc);
 
-      expect(find.text('مزادات قريبة'), findsOneWidget);
-      final strip = find.byKey(const ValueKey('upcoming-auctions'));
-      // تذكرة واحدة: المزاد الذي مضى موعده لا يدخل الشريط.
-      expect(
-        find.descendant(of: strip, matching: find.byType(AuctionTicket)),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: strip, matching: find.text('6:30 م · الرياض')),
-        findsOneWidget,
-      );
+        expect(find.text('مزادات قريبة'), findsOneWidget);
+        final strip = find.byKey(const ValueKey('upcoming-auctions'));
+        // تذكرة واحدة: المزاد الذي مضى موعده لا يدخل الشريط.
+        expect(
+          find.descendant(of: strip, matching: find.byType(AuctionTicket)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: strip, matching: find.text('6:30 م · الرياض')),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.byType(AuctionTicket));
-      await tester.pumpAndSettle();
-      expect(rpc.paramsOf('get_listing').single, {'p_listing_id': 'listing-1'});
-    });
+        await tester.tap(find.byType(AuctionTicket));
+        await tester.pumpAndSettle();
+        expect(rpc.paramsOf('get_listing').single, {
+          'p_listing_id': 'listing-1',
+        });
+      },
+      skip: !kInPersonAuctionEnabled,
+    );
 
     testWidgets('مزاد قادم وحيد في أول القائمة: لا شريط يكرر بطاقته', (
       tester,
@@ -258,7 +263,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(server.requests.last!.containsKey('p_offer_type'), isFalse);
       expect(find.text('أحدث العروض'), findsOneWidget);
-    });
+    }, skip: !kInPersonAuctionEnabled);
+
+    testWidgets(
+      'والمزاد موقوف: لا شرائح نوع ولا قسم «نوع العرض» ولا شريط مزادات',
+      (tester) async {
+        final server = _SearchServer();
+        await pumpApp(tester, rpc: FakeRpc(server.handlers));
+
+        expect(find.byKey(const ValueKey('home-type-all')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('home-type-FIXED_PRICE')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('home-type-IN_PERSON_AUCTION')),
+          findsNothing,
+        );
+        expect(find.text('مزادات قريبة'), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('home-filters')));
+        await tester.pumpAndSettle();
+        expect(find.text('نوع العرض'), findsNothing);
+        expect(find.byKey(const ValueKey('sheet-type-auction')), findsNothing);
+      },
+      skip: kInPersonAuctionEnabled,
+    );
 
     testWidgets('اختيار المنطقة والمدينة يرشح النتائج، وشريحة المرشح تُزال', (
       tester,
@@ -362,12 +392,11 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('تطبيق النوع والجنس ونطاق العمر', (tester) async {
+    testWidgets('تطبيق الجنس ونطاق العمر', (tester) async {
       final server = _SearchServer();
       await pumpApp(tester, rpc: FakeRpc(server.handlers));
       await openSheet(tester);
 
-      await tester.tap(find.byKey(const ValueKey('sheet-type-auction')));
       await tester.tap(find.text('ذكر'));
       await tester.enterText(
         find.byKey(const ValueKey('filter-age-min')),
@@ -381,15 +410,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(server.requests.last, {
-        'p_offer_type': 'IN_PERSON_AUCTION',
         'p_sex': 'MALE',
         'p_age_min': 12,
         'p_age_max': 36,
         'p_sort': 'NEWEST_VISIBLE',
         'p_limit': 20,
       });
-      // العلامة تعد المرشحات المطبقة: النوع والجنس والعمر.
-      expect(find.text('3'), findsOneWidget);
+      // العلامة تعد المرشحات المطبقة: الجنس والعمر.
+      expect(find.text('2'), findsOneWidget);
       // ورقة التصفية لا تحوي الترتيب؛ له صفحته المستقلة.
     });
 
@@ -440,26 +468,28 @@ void main() {
       expect(server.requests, hasLength(1));
     });
 
-    testWidgets('نطاق السعر يعطل نوع «مزاد» لأنه يستبعد المزادات', (
-      tester,
-    ) async {
-      final server = _SearchServer();
-      await pumpApp(tester, rpc: FakeRpc(server.handlers));
-      await openSheet(tester);
+    testWidgets(
+      'نطاق السعر يعطل نوع «مزاد» لأنه يستبعد المزادات',
+      (tester) async {
+        final server = _SearchServer();
+        await pumpApp(tester, rpc: FakeRpc(server.handlers));
+        await openSheet(tester);
 
-      await tester.enterText(
-        find.byKey(const ValueKey('filter-price-min')),
-        '1000',
-      );
-      await tester.pump();
-      final chip = tester.widget<ChoiceChip>(
-        find.byKey(const ValueKey('sheet-type-auction')),
-      );
-      expect(chip.onSelected, isNull);
-      await tester.tap(find.text('عرض النتائج'));
-      await tester.pumpAndSettle();
-      expect(server.requests.last!['p_price_min'], 1000);
-    });
+        await tester.enterText(
+          find.byKey(const ValueKey('filter-price-min')),
+          '1000',
+        );
+        await tester.pump();
+        final chip = tester.widget<ChoiceChip>(
+          find.byKey(const ValueKey('sheet-type-auction')),
+        );
+        expect(chip.onSelected, isNull);
+        await tester.tap(find.text('عرض النتائج'));
+        await tester.pumpAndSettle();
+        expect(server.requests.last!['p_price_min'], 1000);
+      },
+      skip: !kInPersonAuctionEnabled,
+    );
 
     testWidgets('المدينة تتبع المنطقة وتمسح بتغييرها', (tester) async {
       final server = _SearchServer();

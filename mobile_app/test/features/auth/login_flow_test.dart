@@ -33,7 +33,7 @@ void main() {
     await _openLoginFromPost(tester, auth);
 
     expect(find.text('رقم الجوال'), findsWidgets);
-    expect(find.text('نوع العرض'), findsNothing);
+    expect(find.text('بيانات الإعلان'), findsNothing);
 
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
@@ -44,7 +44,7 @@ void main() {
     await pumpApp(tester, auth: FakeAuthBackend(signedIn: true));
     await tester.tap(find.bySemanticsLabel('أضف إعلان'));
     await tester.pumpAndSettle();
-    expect(find.text('نوع العرض'), findsOneWidget);
+    expect(find.text('بيانات الإعلان'), findsOneWidget);
   });
 
   testWidgets('زر الإرسال معطل حتى يصح الرقم، ويرسل بالصيغة الدولية', (
@@ -81,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(auth.verified, [('+966500000001', '123456')]);
-    expect(find.text('نوع العرض'), findsOneWidget);
+    expect(find.text('بيانات الإعلان'), findsOneWidget);
   });
 
   testWidgets('رمز خاطئ لا يفتح جلسة ويعرض «تعذر التحقق» ثم يعيد المحاولة', (
@@ -97,7 +97,7 @@ void main() {
 
     expect(auth.signedIn, isFalse);
     expect(find.text('تعذر التحقق'), findsOneWidget);
-    expect(find.text('نوع العرض'), findsNothing);
+    expect(find.text('بيانات الإعلان'), findsNothing);
 
     await tester.tap(find.text('حاول مجددًا'));
     await tester.pumpAndSettle();

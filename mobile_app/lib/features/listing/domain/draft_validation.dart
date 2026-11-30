@@ -25,7 +25,9 @@ abstract final class DraftValidation {
     final e = <String, String>{};
     final title = f.title?.trim() ?? '';
     final l = s.listing;
-    if (title.length < l.titleMin || title.length > l.titleMax) {
+    // العنوان اختياري: يُولَّد عند النشر إن تُرك فارغًا.
+    if (title.isNotEmpty &&
+        (title.length < l.titleMin || title.length > l.titleMax)) {
       e['title'] = 'عنوان الإعلان من ${l.titleMin} إلى ${l.titleMax} حرفًا.';
     }
     final breed = s.lookups.breed(f.breedId);
@@ -54,17 +56,68 @@ abstract final class DraftValidation {
     final e = <String, String>{};
     final l = s.listing;
     final d = f.description?.trim() ?? '';
-    if (d.length < l.descriptionMin || d.length > l.descriptionMax) {
+    // الوصف اختياري: يُولَّد عند النشر إن تُرك فارغًا.
+    if (d.isNotEmpty &&
+        (d.length < l.descriptionMin || d.length > l.descriptionMax)) {
       e['description'] =
           'الوصف من ${l.descriptionMin} إلى ${l.descriptionMax} حرفًا.';
     }
     final h = f.healthNotes?.trim() ?? '';
-    if (h.isEmpty) {
-      e['health_notes'] = 'اكتب الحالة الصحية أو «لا توجد عيوب معروفة».';
-    } else if (h.length > healthNotesMax) {
+    if (h.length > healthNotesMax) {
       e['health_notes'] = 'لا يزيد على $healthNotesMax حرف.';
     }
     return e;
+  }
+
+  /// الصفحة الأولى كاملة: البيانات والموقع والسعر أو المزاد.
+  static FieldErrors details(DraftForm f, PublishedSettings s, DateTime now) =>
+      {
+        ...data(f, s),
+        ...description(f, s),
+        ...location(f, s),
+        ...(f.isAuction ? auction(f, s, now) : price(f)),
+      };
+
+  /// قيم يطلبها الخادم عند النشر ولا يلزم المعلن كتابتها: تُولَّد من بقية
+  /// البيانات إن تُركت فارغة، ولا تُستبدل قيمة كتبها المعلن.
+  static Map<String, Object?> defaults(DraftForm f, PublishedSettings s) {
+    final l = s.listing;
+    final out = <String, Object?>{};
+    final breedRow = s.lookups.breed(f.breedId);
+    final breed = breedRow == null
+        ? 'إبل'
+        : (breedRow.requiresNote
+              ? (f.breedNote ?? breedRow.nameAr)
+              : breedRow.nameAr);
+    final sex = f.sex == 'MALE' ? 'ذكر' : 'أنثى';
+    final city = s.lookups.city(f.cityId)?.nameAr;
+    final region = s.lookups.region(f.regionId)?.nameAr;
+
+    if ((f.title?.trim() ?? '').isEmpty) {
+      var t = '$breed $sex ${f.isAuction ? 'في مزاد' : 'للبيع'}';
+      if (city != null) t = '$t في $city';
+      if (t.length < l.titleMin) t = '$t - نوادر الإبل';
+      if (t.length > l.titleMax) t = t.substring(0, l.titleMax);
+      out['title'] = t;
+    }
+    if ((f.description?.trim() ?? '').isEmpty) {
+      final parts = [
+        'السلالة: $breed',
+        'الجنس: $sex',
+        if (f.ageMonths != null) 'العمر: ${f.ageMonths} شهرًا',
+        if ((f.color ?? '').trim().isNotEmpty) 'اللون: ${f.color!.trim()}',
+        if (region != null || city != null)
+          'الموقع: ${[?region, ?city].join(' · ')}',
+      ];
+      var d = parts.join('، ');
+      if (d.length < l.descriptionMin) d = '$d. للتواصل استخدم أرقام الإعلان.';
+      if (d.length > l.descriptionMax) d = d.substring(0, l.descriptionMax);
+      out['description'] = d;
+    }
+    if ((f.healthNotes?.trim() ?? '').isEmpty) {
+      out['health_notes'] = 'لم يذكر المعلن تفاصيل';
+    }
+    return out;
   }
 
   static FieldErrors location(DraftForm f, PublishedSettings s) =>

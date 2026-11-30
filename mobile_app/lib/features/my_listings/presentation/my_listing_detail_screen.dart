@@ -18,7 +18,7 @@ import 'my_listings_screen.dart';
 
 /// إعلان واحد من إعلاناتي (E03–E09): الحالة والسبب والإجراءات المتاحة فعلًا.
 ///
-/// «إيقاف وأرشفة» (E08) و«تجديد الظهور» (E06) يستدعيان `archive_listing` و
+/// «إيقاف وأرشفة» (E08) و«تحديث الظهور» (E06) يستدعيان `archive_listing` و
 /// `bump_listing`؛ التجديد يُعطَّل بوصف الموعد حين لا تنتهي المهلة بعد.
 class MyListingDetailScreen extends ConsumerWidget {
   const MyListingDetailScreen({super.key, required this.listingId});
@@ -181,7 +181,7 @@ class _Body extends ConsumerWidget {
     try {
       await ref.read(listingRepositoryProvider).bump(listing.listingId);
       ref.invalidate(myListingsProvider);
-      messenger.showApp('جُدد ظهور إعلانك.', kind: AppNoteKind.success);
+      messenger.showApp('حُدّث ظهور إعلانك.', kind: AppNoteKind.success);
     } on AppError catch (e) {
       messenger.showApp(errorMessage(e), kind: AppNoteKind.error);
     }
@@ -244,12 +244,21 @@ class _Body extends ConsumerWidget {
   List<Widget> _actions(BuildContext context, WidgetRef ref, DateTime? bumpAt) {
     final status = listing.status;
     return [
-      if (status == 'PUBLISHED')
+      if (status == 'PUBLISHED') ...[
+        _ActionRow(
+          icon: Icons.refresh,
+          label: 'تحديث الظهور',
+          subtitle: bumpAt == null
+              ? 'يرفع إعلانك إلى أعلى القائمة'
+              : 'غير متاح بعد · يتاح ${formatSaudiMoment(bumpAt)}',
+          onTap: bumpAt == null ? () => _bump(context, ref) : null,
+        ),
         _ActionRow(
           icon: Icons.visibility_outlined,
           label: 'عرض الإعلان',
           onTap: () => context.push(Routes.listing(listing.listingId)),
         ),
+      ],
       if (listing.canResume)
         FilledButton(
           onPressed: () => resumeListingDraft(context, ref, listing),
@@ -267,14 +276,6 @@ class _Body extends ConsumerWidget {
           onTap: () => editListing(context, ref, listing),
         ),
       if (status == 'PUBLISHED') ...[
-        _ActionRow(
-          icon: Icons.refresh,
-          label: 'تجديد الظهور',
-          subtitle: bumpAt == null
-              ? 'يرفع إعلانك إلى أعلى القائمة'
-              : 'غير متاح بعد · يتاح ${formatSaudiMoment(bumpAt)}',
-          onTap: bumpAt == null ? () => _bump(context, ref) : null,
-        ),
         _ActionRow(
           icon: Icons.pause_circle_outline,
           label: 'إيقاف الإعلان وأرشفته',

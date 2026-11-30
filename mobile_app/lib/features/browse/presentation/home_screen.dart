@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/config/feature_flags.dart';
 import '../../../core/widgets/app_note.dart';
 import '../../../core/widgets/app_snack.dart';
 import '../../../core/widgets/section_title.dart';
@@ -198,7 +199,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: regionPill,
           ),
         searchRow,
-        typeChips,
+        // دون المزاد لا يبقى إلا نوع واحد، فلا معنى لشرائح النوع.
+        if (kInPersonAuctionEnabled) typeChips,
         if (hasCriteria) ...[
           const SizedBox(height: 12),
           _ResultControls(

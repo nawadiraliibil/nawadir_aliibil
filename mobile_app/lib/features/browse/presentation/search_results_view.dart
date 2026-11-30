@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/routes.dart';
+import '../../../core/config/feature_flags.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -262,7 +263,7 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
                   ),
                 )
               else ...[
-                if (widget.showUpcomingAuctions)
+                if (kInPersonAuctionEnabled && widget.showUpcomingAuctions)
                   SliverToBoxAdapter(
                     child: _UpcomingAuctions(items: data.items),
                   ),

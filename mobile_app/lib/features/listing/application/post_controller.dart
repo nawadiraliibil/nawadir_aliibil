@@ -5,33 +5,28 @@ import '../../../core/errors/app_error.dart';
 import '../data/draft_form.dart';
 import '../data/listing_repository.dart';
 
-/// خطوات معالج «إعلان جديد» بترتيبها. [number] ترقيم الشاشات في التصميم
-/// («n / 7»)؛ الموقع والسعر أو المزاد تحمل الرقم 4 معًا.
+/// صفحتا معالج «إعلان جديد»: [details] البيانات والموقع والسعر أو المزاد،
+/// ثم [finish] الصور والتواصل والنشر. [number] ترقيم «n / 2».
 enum PostStep {
-  offer(1),
-  data(2),
-  description(3),
-  location(4),
-  details(4),
-  media(5),
-  contact(6),
-  preview(7);
+  details(1),
+  finish(2);
 
   const PostStep(this.number);
   final int number;
 
-  static const total = 7;
+  static const total = 2;
 }
 
 class PostState {
   const PostState({
-    this.form = const DraftForm(),
+    this.form = const DraftForm({"offer_type": DraftForm.offerFixed}),
     this.saved = const DraftForm(),
     this.listingId,
-    this.step = PostStep.offer,
+    this.step = PostStep.details,
     this.busy = false,
     this.error,
     this.submitted = false,
+    this.prefill = const {},
   });
 
   /// ما يراه المستخدم الآن.
@@ -49,8 +44,22 @@ class PostState {
   /// نُشر الإعلان مباشرة (D11).
   final bool submitted;
 
+  /// ما ملأه التطبيق من موقع الجهاز (المنطقة والمدينة) دون تدخل المستخدم.
+  final Map<String, Object?> prefill;
+
   /// هل في الجهاز ما لم يحفظ بعد.
-  bool get dirty => form.diff(saved, DraftKeys.all).isNotEmpty;
+  bool get dirty {
+    final patch = form.diff(saved, DraftKeys.all);
+    // النوع الافتراضي «سعر محدد» ليس تغييرًا من المستخدم.
+    if (saved.offerType == null && form.offerType == DraftForm.offerFixed) {
+      patch.remove("offer_type");
+    }
+    // ما مُلئ تلقائيًا من الموقع ولم يغيره المستخدم ليس تغييرًا منه.
+    patch.removeWhere(
+      (k, _) => prefill.containsKey(k) && form.values[k] == prefill[k],
+    );
+    return patch.isNotEmpty;
+  }
 
   PostState copyWith({
     DraftForm? form,
@@ -60,6 +69,7 @@ class PostState {
     bool? busy,
     AppError? error,
     bool? submitted,
+    Map<String, Object?>? prefill,
     bool clearError = false,
   }) => PostState(
     form: form ?? this.form,
@@ -69,6 +79,7 @@ class PostState {
     busy: busy ?? this.busy,
     error: clearError ? null : (error ?? this.error),
     submitted: submitted ?? this.submitted,
+    prefill: prefill ?? this.prefill,
   );
 }
 
@@ -101,6 +112,15 @@ class PostController extends Notifier<PostState> {
     state = state.copyWith(form: next, clearError: true);
   }
 
+  /// يملأ المنطقة والمدينة من موقع الجهاز في إعلان جديد لم تُختر منطقته بعد.
+  /// لا يمس اختيار المستخدم ولا مسودة محفوظة.
+  void prefillPlace({required int regionId, required int cityId}) {
+    if (state.listingId != null || state.form.regionId != null) return;
+    final place = {'region_id': regionId, 'city_id': cityId};
+    setAll(place);
+    state = state.copyWith(prefill: place);
+  }
+
   /// نوع العرض: حقول النوع الآخر تُمسح لأن الخادم يرفض إرسال قيمها.
   void setOfferType(String type) {
     if (type == state.form.offerType) return;
@@ -124,10 +144,13 @@ class PostController extends Notifier<PostState> {
   /// يستأنف مسودة محفوظة: يملأ النموذج من الخادم ويبدأ من أول خطوة بعد نوع العرض.
   void resume(OwnerListing listing) {
     state = PostState(
-      form: listing.form,
+      // مسودة بلا نوع عرض تبدأ بالنوع الافتراضي.
+      form: listing.form.offerType == null
+          ? listing.form.set("offer_type", DraftForm.offerFixed)
+          : listing.form,
       saved: listing.form,
       listingId: listing.id,
-      step: listing.form.offerType == null ? PostStep.offer : PostStep.data,
+      step: PostStep.details,
     );
   }
 
@@ -163,10 +186,16 @@ class PostController extends Notifier<PostState> {
     }
   }
 
-  /// يحفظ الإقرار ثم ينشر الإعلان مباشرة. `true` عند النجاح؛ عند الفشل يبقى الخطأ
-  /// في [PostState.error].
+  /// يكمل ما تركه المعلن فارغًا مما يطلبه الخادم (العنوان والوصف والحالة
+  /// الصحية) من بقية بياناته، دون المساس بما كتبه.
+  void fillDefaults(Map<String, Object?> defaults) {
+    if (defaults.isNotEmpty) setAll(defaults);
+  }
+
+  /// يحفظ كل الحقول والإقرار ثم ينشر الإعلان مباشرة. `true` عند النجاح؛ عند
+  /// الفشل يبقى الخطأ في [PostState.error].
   Future<bool> submit() async {
-    if (!await save(DraftKeys.declaration)) return false;
+    if (!await save({...DraftKeys.all, ...DraftKeys.declaration})) return false;
     final id = state.listingId!;
     state = state.copyWith(busy: true, clearError: true);
     try {

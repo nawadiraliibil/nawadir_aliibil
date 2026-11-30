@@ -4,8 +4,11 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_shapes.dart';
+import '../../../core/config/feature_flags.dart';
 import '../../../core/format/money.dart';
+import '../../../core/location/location_service.dart';
 import '../../../core/location/map_widgets.dart';
+import '../../../core/location/saudi_places.dart';
 import '../../../core/settings/published_settings.dart';
 import '../../../core/settings/settings_repository.dart';
 import '../../../core/widgets/app_note.dart';
@@ -16,201 +19,122 @@ import '../domain/draft_validation.dart';
 import 'location_picker_screen.dart';
 import 'step_widgets.dart';
 
-/// أساس الخطوات: الوصول إلى المتحكم والإعدادات المنشورة.
-abstract class _StepState<W extends ConsumerStatefulWidget>
-    extends ConsumerState<W>
-    with StepErrors<W> {
-  PostController get post => ref.read(postControllerProvider.notifier);
-  DraftForm get form => ref.watch(postControllerProvider).form;
-  PublishedSettings get settings => ref.watch(publishedSettingsProvider).value!;
-
-  /// يتحقق ثم يحفظ [keys] ثم ينتقل إلى [next].
-  Future<void> advance(
-    FieldErrors errors,
-    Set<String> keys,
-    PostStep next,
-  ) async {
-    if (!check(errors)) return;
-    if (await post.save(keys)) post.goTo(next);
-  }
-}
-
-/// D01 — نوع العرض. اختيار النوع يحفظه وينتقل.
-class OfferStep extends ConsumerWidget {
-  const OfferStep({super.key, required this.onSaveDraft});
+/// الصفحة الأولى من «إعلان جديد»: كل ما يلزم لوصف العرض في شاشة واحدة.
+/// الحقول الإلزامية فقط ظاهرة؛ العنوان والوصف والحالة الصحية واللون داخل
+/// «تفاصيل إضافية» الاختيارية، ويُكمَل ما يطلبه الخادم منها تلقائيًا عند النشر.
+class DetailsStep extends ConsumerStatefulWidget {
+  const DetailsStep({super.key, required this.onSaveDraft, this.now});
 
   final Future<void> Function() onSaveDraft;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(postControllerProvider);
-    final post = ref.read(postControllerProvider.notifier);
-
-    Future<void> choose(String type) async {
-      post.setOfferType(type);
-      if (await post.save(DraftKeys.offer)) post.goTo(PostStep.data);
-    }
-
-    return StepFrame(
-      // اختيار البطاقة هو المتابعة (D01).
-      onContinue: null,
-      onSaveDraft: state.form.offerType == null ? null : onSaveDraft,
-      children: [
-        _OfferCard(
-          title: 'سعر محدد',
-          subtitle: 'أدخل السعر المطلوب',
-          icon: Icons.sell_outlined,
-          tint: DraftForm.offerFixed,
-          selected: state.form.offerType == DraftForm.offerFixed,
-          onTap: state.busy ? null : () => choose(DraftForm.offerFixed),
-        ),
-        const SizedBox(height: 12),
-        _OfferCard(
-          title: 'مزاد حضوري',
-          subtitle: 'حدد المكان والموعد',
-          icon: Icons.schedule_outlined,
-          tint: DraftForm.offerAuction,
-          selected: state.form.offerType == DraftForm.offerAuction,
-          onTap: state.busy ? null : () => choose(DraftForm.offerAuction),
-        ),
-      ],
-    );
-  }
-}
-
-class _OfferCard extends StatelessWidget {
-  const _OfferCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.tint,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-
-  /// نوع العرض؛ يحدد لون مربع الأيقونة (ذهبي للسعر، أزرق للمزاد).
-  final String tint;
-  final bool selected;
-  final VoidCallback? onTap;
+  /// الوقت الحالي للتحقق من مستقبلية الموعد؛ يُحقن في الاختبارات.
+  final DateTime Function()? now;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final theme = Theme.of(context);
-    final auction = tint == DraftForm.offerAuction;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$title، $subtitle',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Material(
-        color: c.soft,
-        borderRadius: BorderRadius.circular(AppShapes.card),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppShapes.card),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 76),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppShapes.card),
-              border: selected ? Border.all(color: c.gold, width: 2) : null,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: auction ? c.tintBlue : c.tintGold,
-                    borderRadius: BorderRadius.circular(AppShapes.field),
-                  ),
-                  child: Icon(icon, color: auction ? c.info : c.gold),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: theme.textTheme.titleMedium),
-                      Text(subtitle, style: theme.textTheme.bodySmall),
-                    ],
-                  ),
-                ),
-                Icon(Icons.arrow_forward_ios_rounded, size: 14, color: c.muted),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  ConsumerState<DetailsStep> createState() => _DetailsStepState();
 }
 
-/// D02 — بيانات الإبل.
-class DataStep extends ConsumerStatefulWidget {
-  const DataStep({super.key, required this.onSaveDraft});
-
-  final Future<void> Function() onSaveDraft;
-
-  @override
-  ConsumerState<DataStep> createState() => _DataStepState();
-}
-
-class _DataStepState extends _StepState<DataStep> {
+class _DetailsStepState extends ConsumerState<DetailsStep>
+    with StepErrors<DetailsStep> {
   final _title = TextEditingController();
   final _note = TextEditingController();
   final _age = TextEditingController();
   final _color = TextEditingController();
+  final _description = TextEditingController();
+  final _health = TextEditingController();
+  final _price = TextEditingController();
+  final _venue = TextEditingController();
+  late final bool _startExpanded;
+
+  PostController get post => ref.read(postControllerProvider.notifier);
+  DraftForm get form => ref.watch(postControllerProvider).form;
+  PublishedSettings get settings => ref.watch(publishedSettingsProvider).value!;
 
   @override
   void initState() {
     super.initState();
-    final initial = ref.read(postControllerProvider).form;
-    _title.text = initial.title ?? '';
-    _note.text = initial.breedNote ?? '';
-    _age.text = initial.ageMonths?.toString() ?? '';
-    _color.text = initial.color ?? '';
+    final f = ref.read(postControllerProvider).form;
+    _title.text = f.title ?? '';
+    _note.text = f.breedNote ?? '';
+    _age.text = f.ageMonths?.toString() ?? '';
+    _color.text = f.color ?? '';
+    _description.text = f.description ?? '';
+    _health.text = f.healthNotes ?? '';
+    _price.text = f.price?.toString() ?? '';
+    _venue.text = f.auctionVenue ?? '';
+    _startExpanded = [
+      f.title,
+      f.description,
+      f.healthNotes,
+      f.color,
+    ].any((v) => (v ?? '').trim().isNotEmpty);
+    if (ref.read(postControllerProvider).listingId == null &&
+        f.regionId == null) {
+      _prefillPlace();
+    }
+  }
+
+  /// إعلان جديد: المنطقة والمدينة تُملآن بأقرب مدينة لموقع الجهاز. عند رفض
+  /// الإذن أو تعذر الموقع يبقى الاختيار يدويًا دون رسالة.
+  Future<void> _prefillPlace() async {
+    final at = await ref.read(deviceLocatorProvider)(askPermission: true);
+    if (at == null || !mounted) return;
+    final lookups = ref.read(publishedSettingsProvider).value?.lookups;
+    if (lookups == null) return;
+    final city = nearestCity(lookups, at);
+    if (city == null) return;
+    post.prefillPlace(regionId: city.regionId, cityId: city.id);
   }
 
   @override
   void dispose() {
-    _title.dispose();
-    _note.dispose();
-    _age.dispose();
-    _color.dispose();
+    for (final c in [
+      _title,
+      _note,
+      _age,
+      _color,
+      _description,
+      _health,
+      _price,
+      _venue,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  DateTime _now() => (widget.now ?? DateTime.now)().toUtc();
+
+  Future<void> _next(FieldErrors errors) async {
+    if (!check(errors)) return;
+    if (await post.save(DraftKeys.all)) post.goTo(PostStep.finish);
   }
 
   @override
   Widget build(BuildContext context) {
     final f = form;
-    final errors = DraftValidation.data(f, settings);
-    final breed = settings.lookups.breed(f.breedId);
+    final s = settings;
+    final errors = DraftValidation.details(f, s, _now());
+    final breed = s.lookups.breed(f.breedId);
     return StepFrame(
-      onContinue: () => advance(errors, DraftKeys.data, PostStep.description),
+      onContinue: () => _next(errors),
+      continueLabel: 'التالي: الصور والتواصل',
       onSaveDraft: widget.onSaveDraft,
       children: [
-        DraftTextField(
-          controller: _title,
-          label: 'عنوان الإعلان',
-          hint: 'مثال: ناقة وضح أصيلة',
-          maxLength: settings.listing.titleMax,
-          error: errorOf(errors, 'title'),
-          onChanged: (v) => post.set('title', v),
-        ),
+        // «مزاد حضوري» موقوف حاليًا (kInPersonAuctionEnabled): لا يظهر الخيار
+        // فيبقى «سعر محدد» دون سؤال. مسودة قديمة بمزاد تبقى قابلة للإكمال.
+        if (kInPersonAuctionEnabled || f.isAuction)
+          _OfferToggle(
+            offerType: f.offerType ?? DraftForm.offerFixed,
+            onChanged: post.setOfferType,
+          ),
         DraftDropdown<int>(
           label: 'السلالة',
           value: f.breedId,
-          items: {for (final b in settings.lookups.breeds) b.id: b.nameAr},
+          items: {for (final b in s.lookups.breeds) b.id: b.nameAr},
           error: errorOf(errors, 'breed_id'),
           onChanged: (v) {
-            final needsNote = settings.lookups.breed(v)?.requiresNote ?? false;
+            final needsNote = s.lookups.breed(v)?.requiresNote ?? false;
             if (!needsNote) _note.clear();
             post.setAll({'breed_id': v, if (!needsNote) 'breed_note': null});
           },
@@ -223,7 +147,7 @@ class _DataStepState extends _StepState<DataStep> {
             error: errorOf(errors, 'breed_note'),
             onChanged: (v) => post.set('breed_note', v),
           ),
-        // الجنس والعمر جنبًا إلى جنب (D02)، وفي عمود عند تكبير النص.
+        // الجنس والعمر جنبًا إلى جنب، وفي عمود عند تكبير النص.
         LayoutBuilder(
           builder: (context, box) {
             final sex = DraftDropdown<String>(
@@ -260,101 +184,8 @@ class _DataStepState extends _StepState<DataStep> {
             );
           },
         ),
-        DraftTextField(
-          controller: _color,
-          label: 'اللون · اختياري',
-          hint: 'وضح',
-          maxLength: DraftValidation.colorMax,
-          error: errorOf(errors, 'color'),
-          onChanged: (v) =>
-              post.set('color', v.trim().isEmpty ? null : v.trim()),
-        ),
-      ],
-    );
-  }
-}
-
-/// D03 — الوصف والحالة الصحية.
-class DescriptionStep extends ConsumerStatefulWidget {
-  const DescriptionStep({super.key, required this.onSaveDraft});
-
-  final Future<void> Function() onSaveDraft;
-
-  @override
-  ConsumerState<DescriptionStep> createState() => _DescriptionStepState();
-}
-
-class _DescriptionStepState extends _StepState<DescriptionStep> {
-  final _description = TextEditingController();
-  final _health = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    final initial = ref.read(postControllerProvider).form;
-    _description.text = initial.description ?? '';
-    _health.text = initial.healthNotes ?? '';
-  }
-
-  @override
-  void dispose() {
-    _description.dispose();
-    _health.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final errors = DraftValidation.description(form, settings);
-    return StepFrame(
-      onContinue: () =>
-          advance(errors, DraftKeys.description, PostStep.location),
-      onSaveDraft: widget.onSaveDraft,
-      children: [
-        DraftTextField(
-          controller: _description,
-          label: 'الوصف',
-          hint: 'أهم معلومات الإبل',
-          maxLines: 6,
-          maxLength: settings.listing.descriptionMax,
-          error: errorOf(errors, 'description'),
-          onChanged: (v) => post.set('description', v),
-        ),
-        DraftTextField(
-          controller: _health,
-          label: 'الحالة الصحية والعيوب',
-          hint: 'مثال: لا توجد عيوب معروفة',
-          maxLines: 3,
-          maxLength: DraftValidation.healthNotesMax,
-          error: errorOf(errors, 'health_notes'),
-          onChanged: (v) => post.set('health_notes', v),
-        ),
-      ],
-    );
-  }
-}
-
-/// D04 — موقع الإعلان.
-class LocationStep extends ConsumerStatefulWidget {
-  const LocationStep({super.key, required this.onSaveDraft});
-
-  final Future<void> Function() onSaveDraft;
-
-  @override
-  ConsumerState<LocationStep> createState() => _LocationStepState();
-}
-
-class _LocationStepState extends _StepState<LocationStep> {
-  @override
-  Widget build(BuildContext context) {
-    final f = form;
-    final errors = DraftValidation.location(f, settings);
-    return StepFrame(
-      onContinue: () => advance(errors, DraftKeys.location, PostStep.details),
-      onSaveDraft: widget.onSaveDraft,
-      children: [
         _PlacePickers(
-          lookups: settings.lookups,
+          lookups: s.lookups,
           regionId: f.regionId,
           cityId: f.cityId,
           regionKey: 'region_id',
@@ -363,185 +194,127 @@ class _LocationStepState extends _StepState<LocationStep> {
           cityError: errorOf(errors, 'city_id'),
           onChanged: post.setAll,
         ),
-      ],
-    );
-  }
-}
-
-/// منطقة ثم مدينتها. تغيير المنطقة يمسح المدينة.
-class _PlacePickers extends StatelessWidget {
-  const _PlacePickers({
-    required this.lookups,
-    required this.regionId,
-    required this.cityId,
-    required this.regionKey,
-    required this.cityKey,
-    required this.onChanged,
-    this.regionError,
-    this.cityError,
-  });
-
-  final Lookups lookups;
-  final int? regionId;
-  final int? cityId;
-  final String regionKey;
-  final String cityKey;
-  final String? regionError;
-  final String? cityError;
-  final void Function(Map<String, Object?>) onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        DraftDropdown<int>(
-          label: 'المنطقة',
-          value: regionId,
-          items: {for (final r in lookups.regions) r.id: r.nameAr},
-          error: regionError,
-          onChanged: (v) => onChanged({regionKey: v, cityKey: null}),
-        ),
-        DraftDropdown<int>(
-          // مفتاح يعيد بناء القائمة عند تغير المنطقة فتفرغ المدينة المختارة.
-          key: ValueKey('city-$regionId'),
-          label: 'المدينة',
-          value: cityId,
-          items: regionId == null
-              ? const {}
-              : {for (final c in lookups.citiesOf(regionId!)) c.id: c.nameAr},
-          error: cityError,
-          onChanged: (v) => onChanged({cityKey: v}),
-        ),
-      ],
-    );
-  }
-}
-
-/// D05 — السعر، أو D06 — موعد ومكان المزاد، بحسب نوع العرض.
-class DetailsStep extends ConsumerStatefulWidget {
-  const DetailsStep({super.key, required this.onSaveDraft, this.now});
-
-  final Future<void> Function() onSaveDraft;
-
-  /// الوقت الحالي للتحقق من مستقبلية الموعد؛ يُحقن في الاختبارات.
-  final DateTime Function()? now;
-
-  @override
-  ConsumerState<DetailsStep> createState() => _DetailsStepState();
-}
-
-class _DetailsStepState extends _StepState<DetailsStep> {
-  final _price = TextEditingController();
-  final _venue = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    final initial = ref.read(postControllerProvider).form;
-    _price.text = initial.price?.toString() ?? '';
-    _venue.text = initial.auctionVenue ?? '';
-  }
-
-  @override
-  void dispose() {
-    _price.dispose();
-    _venue.dispose();
-    super.dispose();
-  }
-
-  DateTime _now() => (widget.now ?? DateTime.now)().toUtc();
-
-  @override
-  Widget build(BuildContext context) {
-    final f = form;
-    return f.isAuction ? _auction(context, f) : _fixed(context, f);
-  }
-
-  Widget _fixed(BuildContext context, DraftForm f) {
-    final errors = DraftValidation.price(f);
-    return StepFrame(
-      onContinue: () => advance(errors, DraftKeys.price, PostStep.media),
-      onSaveDraft: widget.onSaveDraft,
-      children: [
-        DraftTextField(
-          controller: _price,
-          label: 'السعر المطلوب · ريال',
-          hint: '48,000',
-          help: 'أدخل مبلغًا موجبًا.',
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          ltr: true,
-          error: errorOf(errors, 'price'),
-          onChanged: (v) => post.set('price', DraftValidation.parsePrice(v)),
-        ),
-      ],
-    );
-  }
-
-  Widget _auction(BuildContext context, DraftForm f) {
-    final errors = DraftValidation.auction(f, settings, _now());
-    // الموعد المعروض بتوقيت السعودية (UTC+3).
-    final local = f.auctionStartsAt?.add(const Duration(hours: 3));
-    return StepFrame(
-      onContinue: () => advance(errors, DraftKeys.auction, PostStep.media),
-      onSaveDraft: widget.onSaveDraft,
-      children: [
-        DraftTextField(
-          controller: _venue,
-          label: 'مكان المزاد',
-          hint: 'اسم المكان أو العنوان',
-          maxLines: 2,
-          maxLength: DraftValidation.venueMax,
-          error: errorOf(errors, 'auction_venue'),
-          onChanged: (v) => post.set('auction_venue', v),
-        ),
-        _AuctionLocationField(
-          lat: f.auctionLat,
-          lng: f.auctionLng,
-          error:
-              errorOf(errors, 'auction_location') ??
-              errorOf(errors, 'auction_lat') ??
-              errorOf(errors, 'auction_lng'),
-          onPicked: (p) => post.setAll({
-            'auction_lat': p.latitude,
-            'auction_lng': p.longitude,
-          }),
-        ),
-        Row(
+        if (f.isAuction)
+          ..._auction(context, f, errors)
+        else
+          DraftTextField(
+            controller: _price,
+            label: 'السعر المطلوب · ريال',
+            hint: '48,000',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            ltr: true,
+            error: errorOf(errors, 'price'),
+            onChanged: (v) => post.set('price', DraftValidation.parsePrice(v)),
+          ),
+        _Optional(
+          initiallyExpanded:
+              _startExpanded || (showErrors && _hasOptionalError(errors)),
           children: [
-            Expanded(
-              child: _PickerField(
-                label: 'التاريخ',
-                icon: Icons.calendar_today_outlined,
-                value: local == null
-                    ? null
-                    : '${local.day}/${local.month}/${local.year}',
-                onTap: () => _pickDate(local),
-              ),
+            DraftTextField(
+              controller: _title,
+              label: 'عنوان الإعلان',
+              hint: 'يُكتب لك تلقائيًا إن تركته فارغًا',
+              maxLength: s.listing.titleMax,
+              error: errorOf(errors, 'title'),
+              onChanged: (v) => post.set('title', v),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _PickerField(
-                label: 'الوقت',
-                icon: Icons.schedule_outlined,
-                value: local == null ? null : clock12(local),
-                onTap: () => _pickTime(local),
-              ),
+            DraftTextField(
+              controller: _description,
+              label: 'الوصف',
+              hint: 'أهم معلومات الإبل',
+              maxLines: 4,
+              maxLength: s.listing.descriptionMax,
+              error: errorOf(errors, 'description'),
+              onChanged: (v) => post.set('description', v),
+            ),
+            DraftTextField(
+              controller: _health,
+              label: 'الحالة الصحية والعيوب',
+              hint: 'مثال: لا توجد عيوب معروفة',
+              maxLines: 2,
+              maxLength: DraftValidation.healthNotesMax,
+              error: errorOf(errors, 'health_notes'),
+              onChanged: (v) => post.set('health_notes', v),
+            ),
+            DraftTextField(
+              controller: _color,
+              label: 'اللون',
+              hint: 'وضح',
+              maxLength: DraftValidation.colorMax,
+              error: errorOf(errors, 'color'),
+              onChanged: (v) =>
+                  post.set('color', v.trim().isEmpty ? null : v.trim()),
             ),
           ],
         ),
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            errorOf(errors, 'auction_starts_at') ?? 'بتوقيت السعودية',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: errorOf(errors, 'auction_starts_at') != null
-                  ? context.colors.error
-                  : null,
-            ),
-          ),
-        ),
       ],
     );
+  }
+
+  bool _hasOptionalError(FieldErrors e) => e.keys.any(
+    const {'title', 'description', 'health_notes', 'color'}.contains,
+  );
+
+  List<Widget> _auction(BuildContext context, DraftForm f, FieldErrors errors) {
+    // الموعد المعروض بتوقيت السعودية (UTC+3).
+    final local = f.auctionStartsAt?.add(const Duration(hours: 3));
+    return [
+      DraftTextField(
+        controller: _venue,
+        label: 'مكان المزاد',
+        hint: 'اسم المكان أو العنوان',
+        maxLines: 2,
+        maxLength: DraftValidation.venueMax,
+        error: errorOf(errors, 'auction_venue'),
+        onChanged: (v) => post.set('auction_venue', v),
+      ),
+      _AuctionLocationField(
+        lat: f.auctionLat,
+        lng: f.auctionLng,
+        error:
+            errorOf(errors, 'auction_location') ??
+            errorOf(errors, 'auction_lat') ??
+            errorOf(errors, 'auction_lng'),
+        onPicked: (p) => post.setAll({
+          'auction_lat': p.latitude,
+          'auction_lng': p.longitude,
+        }),
+      ),
+      Row(
+        children: [
+          Expanded(
+            child: _PickerField(
+              label: 'التاريخ',
+              icon: Icons.calendar_today_outlined,
+              value: local == null
+                  ? null
+                  : '${local.day}/${local.month}/${local.year}',
+              onTap: () => _pickDate(local),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _PickerField(
+              label: 'الوقت',
+              icon: Icons.schedule_outlined,
+              value: local == null ? null : clock12(local),
+              onTap: () => _pickTime(local),
+            ),
+          ),
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Text(
+          errorOf(errors, 'auction_starts_at') ?? 'بتوقيت السعودية',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: errorOf(errors, 'auction_starts_at') != null
+                ? context.colors.error
+                : null,
+          ),
+        ),
+      ),
+    ];
   }
 
   Future<void> _pickDate(DateTime? local) async {
@@ -597,6 +370,116 @@ class _DetailsStepState extends _StepState<DetailsStep> {
     'auction_starts_at',
     DraftValidation.auctionMoment(date, hour, minute),
   );
+}
+
+/// نوع العرض: خياران في صف واحد، «سعر محدد» مختار افتراضيًا.
+class _OfferToggle extends StatelessWidget {
+  const _OfferToggle({required this.offerType, required this.onChanged});
+
+  final String offerType;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return LabeledField(
+      label: 'نوع العرض',
+      child: SegmentedButton<String>(
+        showSelectedIcon: false,
+        segments: const [
+          ButtonSegment(
+            value: DraftForm.offerFixed,
+            label: Text('سعر محدد'),
+            icon: Icon(Icons.sell_outlined),
+          ),
+          ButtonSegment(
+            value: DraftForm.offerAuction,
+            label: Text('مزاد حضوري'),
+            icon: Icon(Icons.schedule_outlined),
+          ),
+        ],
+        selected: {offerType},
+        onSelectionChanged: (v) => onChanged(v.first),
+      ),
+    );
+  }
+}
+
+/// قسم «تفاصيل إضافية · اختياري» قابل للطي.
+class _Optional extends StatelessWidget {
+  const _Optional({required this.children, required this.initiallyExpanded});
+
+  final List<Widget> children;
+  final bool initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        key: const ValueKey('optional-details'),
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: EdgeInsets.zero,
+        initiallyExpanded: initiallyExpanded,
+        title: Text(
+          'تفاصيل إضافية · اختياري',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        subtitle: const Text('العنوان، الوصف، الحالة الصحية، اللون'),
+        children: children,
+      ),
+    );
+  }
+}
+
+/// منطقة ثم مدينتها. تغيير المنطقة يمسح المدينة.
+class _PlacePickers extends StatelessWidget {
+  const _PlacePickers({
+    required this.lookups,
+    required this.regionId,
+    required this.cityId,
+    required this.regionKey,
+    required this.cityKey,
+    required this.onChanged,
+    this.regionError,
+    this.cityError,
+  });
+
+  final Lookups lookups;
+  final int? regionId;
+  final int? cityId;
+  final String regionKey;
+  final String cityKey;
+  final String? regionError;
+  final String? cityError;
+  final void Function(Map<String, Object?>) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        DraftDropdown<int>(
+          // مفتاح يعيد بناء القائمة حين تُملأ المنطقة تلقائيًا من الموقع.
+          key: ValueKey('region-$regionId'),
+          label: 'المنطقة',
+          value: regionId,
+          items: {for (final r in lookups.regions) r.id: r.nameAr},
+          error: regionError,
+          onChanged: (v) => onChanged({regionKey: v, cityKey: null}),
+        ),
+        DraftDropdown<int>(
+          // مفتاح يعيد بناء القائمة عند تغير المنطقة فتفرغ المدينة المختارة.
+          key: ValueKey('city-$regionId'),
+          label: 'المدينة',
+          value: cityId,
+          items: regionId == null
+              ? const {}
+              : {for (final c in lookups.citiesOf(regionId!)) c.id: c.nameAr},
+          error: cityError,
+          onChanged: (v) => onChanged({cityKey: v}),
+        ),
+      ],
+    );
+  }
 }
 
 /// الموقع الدقيق للمزاد: زر يفتح الخريطة، وبعد الاختيار معاينة مصغرة قابلة للتعديل.
@@ -716,17 +599,18 @@ class _PickerField extends StatelessWidget {
   }
 }
 
-/// D08 — رقم التواصل: رقم اتصال ورقم واتساب مستقلان، ويلزم أحدهما (TEAM-DEC-012).
-class ContactStep extends ConsumerStatefulWidget {
-  const ContactStep({super.key, required this.onSaveDraft});
+/// رقم اتصال ورقم واتساب مستقلان، ويلزم أحدهما (TEAM-DEC-012).
+class ContactFields extends ConsumerStatefulWidget {
+  const ContactFields({super.key, required this.errors, required this.show});
 
-  final Future<void> Function() onSaveDraft;
+  final FieldErrors errors;
+  final bool show;
 
   @override
-  ConsumerState<ContactStep> createState() => _ContactStepState();
+  ConsumerState<ContactFields> createState() => _ContactFieldsState();
 }
 
-class _ContactStepState extends _StepState<ContactStep> {
+class _ContactFieldsState extends ConsumerState<ContactFields> {
   final _phone = TextEditingController();
   final _whatsapp = TextEditingController();
 
@@ -748,14 +632,13 @@ class _ContactStepState extends _StepState<ContactStep> {
     super.dispose();
   }
 
+  String? _err(String key) => widget.show ? widget.errors[key] : null;
+
   @override
   Widget build(BuildContext context) {
-    final f = form;
-    final errors = DraftValidation.contact(f);
-    return StepFrame(
-      onContinue: () => advance(errors, DraftKeys.contact, PostStep.preview),
-      continueLabel: 'معاينة الإعلان',
-      onSaveDraft: widget.onSaveDraft,
+    final post = ref.read(postControllerProvider.notifier);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DraftTextField(
           key: const ValueKey('contact-call-field'),
@@ -765,7 +648,7 @@ class _ContactStepState extends _StepState<ContactStep> {
           keyboardType: TextInputType.phone,
           ltr: true,
           prefix: '+966 · ',
-          error: errorOf(errors, 'contact_phone'),
+          error: _err('contact_phone'),
           onChanged: (v) {
             final parsed = SaudiPhone.tryParse(v);
             post.set('contact_phone', parsed?.local ?? (v.isEmpty ? null : v));
@@ -779,7 +662,7 @@ class _ContactStepState extends _StepState<ContactStep> {
           keyboardType: TextInputType.phone,
           ltr: true,
           prefix: '+966 · ',
-          error: errorOf(errors, 'contact_whatsapp_phone'),
+          error: _err('contact_whatsapp_phone'),
           onChanged: (v) {
             final parsed = SaudiPhone.tryParse(v);
             post.set(
@@ -788,13 +671,12 @@ class _ContactStepState extends _StepState<ContactStep> {
             );
           },
         ),
-        if (errorOf(errors, 'contact_channels') case final msg?) ...[
-          const SizedBox(height: 8),
+        if (_err('contact_channels') case final msg?) ...[
           AppNote(msg, kind: AppNoteKind.error),
+          const SizedBox(height: 8),
         ],
-        const SizedBox(height: 16),
         const AppNote(
-          'الأرقام التي تدخلها ستظهر في الإعلان لمن يشاهده. الرقمان مستقلان: يمكن أن يختلف رقم واتساب عن رقم الاتصال، ويكفي أحدهما. لا يُؤخذ رقم دخولك تلقائيًا.',
+          'يكفي رقم واحد. الأرقام تظهر في الإعلان لمن يشاهده، ولا يُؤخذ رقم دخولك تلقائيًا.',
         ),
       ],
     );

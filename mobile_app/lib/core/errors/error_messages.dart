@@ -59,8 +59,8 @@ String errorMessage(AppError error) {
     case AppErrorCode.bumpTooEarly:
       final at = _time(d['eligible_at']);
       return at == null
-          ? 'لم تحن مدة تجديد الظهور بعد.'
-          : 'يمكنك تجديد الظهور بعد $at.';
+          ? 'لم تحن مدة تحديث الظهور بعد.'
+          : 'يمكنك تحديث الظهور بعد $at.';
     case AppErrorCode.auctionTimePassed:
       return 'مضى موعد المزاد.';
     case AppErrorCode.versionChanged:
