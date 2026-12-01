@@ -38,3 +38,15 @@
   font-size: 1rem;
   margin: 0 0 6px;
 }
+
+/* تنبيه غير مانع تحت حقل الإعداد (softMax): الخادم يقبل القيمة ولها أثر على التطبيق. */
+.field-warning {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}

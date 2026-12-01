@@ -304,6 +304,31 @@ describe('LookupsPage — المدن', () => {
     expect(await within(dialog).findByText('الاسم مكرر في هذه المنطقة')).toBeInTheDocument()
   })
 
+  it('explains that the app picks cities by name from the device location', async () => {
+    setup('/admin/lookups?tab=cities')
+    await screen.findByText('الدرعية')
+    expect(screen.getByText(/يختار التطبيق المنطقة والمدينة الأقرب إلى موقع الجهاز/)).toBeInTheDocument()
+  })
+
+  it('warns that a new city is not auto-selected in the app yet', async () => {
+    setup('/admin/lookups?tab=cities')
+    await screen.findByText('الدرعية')
+    const dialog = await openDialog('إضافة مدينة')
+    expect(within(dialog).getByText(/المدينة الجديدة تظهر للاختيار اليدوي في التطبيق/)).toBeInTheDocument()
+  })
+
+  it('warns only when renaming changes the name, ignoring extra spaces', async () => {
+    setup('/admin/lookups?tab=cities')
+    const dialog = await openDialog('تعديل «الدرعية»')
+    const name = within(dialog).getByLabelText(/اسم المدينة/)
+    expect(within(dialog).queryByText(/تغيير الاسم يوقف اختيار هذه المدينة/)).not.toBeInTheDocument()
+    await userEvent.type(name, '  ')
+    expect(within(dialog).queryByText(/تغيير الاسم يوقف اختيار هذه المدينة/)).not.toBeInTheDocument()
+    await userEvent.clear(name)
+    await userEvent.type(name, 'الدرعيه')
+    expect(within(dialog).getByText(/تغيير الاسم يوقف اختيار هذه المدينة تلقائيًا/)).toBeInTheDocument()
+  })
+
   it('shows INVALID_STATE in_use when moving a used city and refetches', async () => {
     const { fake } = setup('/admin/lookups?tab=cities')
     fake.failRpc('admin_upsert_city', 'INVALID_STATE', { reason: 'in_use' })

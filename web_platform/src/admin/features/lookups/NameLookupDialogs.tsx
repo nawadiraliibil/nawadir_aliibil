@@ -217,7 +217,13 @@ export function CityDialog({ open, value, onClose, regions, defaultRegionId }: C
 
   let regionHint: string | undefined
   if (selectedRegion && !selectedRegion.is_active) regionHint = 'المنطقة المختارة معطلة؛ لا تظهر مدنها في الاختيارات الجديدة حتى تفعل.'
-  else if (moved) regionHint = 'نقل مدينة مستخدمة في إعلانات إلى منطقة أخرى يرفضه الخادم.'
+  else if (moved) regionHint = 'نقل مدينة مستخدمة في إعلانات إلى منطقة أخرى يرفضه الخادم، والنقل يوقف اختيارها التلقائي في التطبيق.'
+
+  // التطبيق يطابق المدينة باسمها داخل منطقتها لاختيارها من موقع الجهاز (MOBILE-POST-AUTOPLACE-20261130).
+  const renamed = !isNew && cleanName(st.nameAr) !== '' && cleanName(st.nameAr) !== value.name_ar
+  let nameHint = `حتى ${NAME_MAX} حرفًا، ولا يتكرر في المنطقة نفسها.`
+  if (isNew) nameHint += ' المدينة الجديدة تظهر للاختيار اليدوي في التطبيق، ولا يختارها تلقائيًا من موقع الجهاز بعد.'
+  else if (renamed) nameHint += ' تغيير الاسم يوقف اختيار هذه المدينة تلقائيًا من موقع الجهاز في التطبيق حتى يحدّث مطور الجوال جدوله.'
 
   return (
     <FormDialog open={open} title={isNew ? 'إضافة مدينة' : `تعديل المدينة «${value.name_ar}»`} submitLabel={isNew ? 'إضافة' : 'حفظ'} busy={submit.busy} error={submit.error} onClose={onClose} onSubmit={onSubmit}>
@@ -249,7 +255,7 @@ export function CityDialog({ open, value, onClose, regions, defaultRegionId }: C
           submit.clearField('name_ar')
         }}
         error={errors.name_ar}
-        hint={`حتى ${NAME_MAX} حرفًا، ولا يتكرر في المنطقة نفسها.`}
+        hint={nameHint}
       />
       <TextField
         label="رقم الترتيب"

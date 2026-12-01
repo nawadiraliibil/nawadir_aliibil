@@ -141,6 +141,29 @@ describe('SettingsPage', () => {
     expect(fake.rpcCalls('admin_update_settings_draft')).toHaveLength(0)
   })
 
+  it('warns without blocking when a minimum length exceeds what the app generates', async () => {
+    const user = userEvent.setup()
+    const { fake } = setup()
+    await loaded()
+    expect(screen.getByText(/في التطبيق العنوان والوصف والحالة الصحية اختيارية/)).toBeInTheDocument()
+    expect(screen.queryByTestId('soft-warning-listing.title_min')).not.toBeInTheDocument()
+
+    await setValue(user, field(/أقل طول للعنوان/), '30')
+    expect(screen.queryByTestId('soft-warning-listing.title_min')).not.toBeInTheDocument()
+    await setValue(user, field(/أقل طول للعنوان/), '31')
+    expect(screen.getByTestId('soft-warning-listing.title_min')).toHaveTextContent('أعلى من 30 حرفًا قد يجعل العنوان الذي يولده التطبيق')
+    expect(field(/أقل طول للعنوان/)).not.toHaveAttribute('aria-invalid')
+
+    await setValue(user, field(/أقل طول للوصف/), '86')
+    expect(screen.getByTestId('soft-warning-listing.description_min')).toHaveTextContent('أعلى من 85 حرفًا قد يجعل الوصف')
+
+    // التنبيه لا يمنع الحفظ؛ الخادم يقبل القيمة.
+    await user.click(screen.getByRole('button', { name: 'حفظ المسودة' }))
+    await screen.findByText('حفظت المسودة. لا تسري التعديلات حتى تنشر.')
+    const saved = fake.rpcCalls('admin_update_settings_draft')[0]!.p_content as Record<string, Record<string, unknown>>
+    expect(saved.listing).toMatchObject({ title_min: 31, description_min: 86 })
+  })
+
   it('blocks min > max and non-integers on the client', async () => {
     const user = userEvent.setup()
     const { fake } = setup()

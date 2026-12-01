@@ -9,6 +9,13 @@ import { CityDialog } from './NameLookupDialogs'
 import type { City, Region } from './types'
 
 /**
+ * التطبيق يملأ منطقة الإعلان الجديد ومدينته من موقع الجهاز (MOBILE-POST-AUTOPLACE-20261130)،
+ * بجدول إحداثيات داخله يطابق اسم المدينة داخل منطقتها؛ جدول المدن في الخادم بلا إحداثيات.
+ */
+export const AUTO_PLACE_NOTE =
+  'عند نشر إعلان جديد يختار التطبيق المنطقة والمدينة الأقرب إلى موقع الجهاز، بمطابقة اسم المدينة داخل منطقتها. المدينة الجديدة أو التي يتغير اسمها لا تُختار تلقائيًا حتى يحدّث مطور الجوال جدول الإحداثيات، وتبقى متاحة للاختيار اليدوي.'
+
+/**
  * المدن تعرض وترتب داخل منطقة واحدة: sort_order للمدن يبدأ من 10 في كل منطقة
  * (ترحيل lookups)، وadmin_reorder_lookup('city') يرسل مدن المنطقة المختارة بترتيبها.
  */
@@ -58,6 +65,9 @@ export function CitiesTab({ canManage }: { canManage: boolean }) {
         {selected && !selected.is_active && (
           <Alert tone="warning">المنطقة «{selected.name_ar}» معطلة؛ مدنها لا تظهر في الاختيارات الجديدة حتى تفعل المنطقة.</Alert>
         )}
+        <Alert tone="info" title="الاختيار التلقائي في التطبيق">
+          {AUTO_PLACE_NOTE}
+        </Alert>
         {citiesQ.isPending ? (
           <Loading />
         ) : citiesQ.isError ? (

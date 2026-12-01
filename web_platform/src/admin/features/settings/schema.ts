@@ -21,6 +21,23 @@ export interface FieldDef {
   hint?: string
   /** قيمة بالبايت؛ يعرض ما يعادلها بالميجابايت. */
   bytes?: boolean
+  /** تنبيه غير مانع حين تتجاوز القيمة هذا الحد (الخادم يقبلها). */
+  softMax?: { value: number; warning: string }
+}
+
+/**
+ * التطبيق يولد العنوان والوصف إن تركهما المعلن (MOBILE-POST-2PAGES-20261130،
+ * `DraftValidation.defaults` في الجوال)، ويكمّل النص المولد مرة واحدة إن قصر عن الحد الأدنى.
+ * أقصر نص مولد بعد التكملة نحو 32 حرفًا للعنوان و89 للوصف بقوائم اليوم، فالحدان هنا أدنى منهما
+ * بهامش. حد أدنى أعلى منهما قد يجعل الخادم يرفض نشر إعلان لم يكتب صاحبه عنوانًا أو وصفًا.
+ */
+export const AUTO_TEXT_SAFE_MIN = { title: 30, description: 85 } as const
+
+function autoTextWarning(what: 'العنوان' | 'الوصف', safe: number): FieldDef['softMax'] {
+  return {
+    value: safe,
+    warning: `أعلى من ${formatNumber(safe)} حرفًا قد يجعل ${what} الذي يولده التطبيق أقصر من الحد، فيُرفض نشر إعلان لم يكتب صاحبه ${what}. نسّق مع مطور الجوال قبل النشر.`,
+  }
 }
 
 export interface GroupDef {
@@ -45,11 +62,16 @@ export const GROUPS: GroupDef[] = [
   {
     id: 'content',
     title: 'المحتوى',
-    description: 'أطوال عنوان الإعلان ووصفه.',
+    description:
+      'أطوال عنوان الإعلان ووصفه. في التطبيق العنوان والوصف والحالة الصحية اختيارية: إن تركها المعلن يولدها التطبيق من السلالة والجنس والعمر والموقع، ويطبق عليها الخادم هذه الحدود نفسها.',
     fields: [
-      f('listing', 'title_min', 'أقل طول للعنوان', 'int', { unit: 'حرف', ceiling: 200 }),
+      f('listing', 'title_min', 'أقل طول للعنوان', 'int', { unit: 'حرف', ceiling: 200, softMax: autoTextWarning('العنوان', AUTO_TEXT_SAFE_MIN.title) }),
       f('listing', 'title_max', 'أقصى طول للعنوان', 'int', { unit: 'حرف', ceiling: 200 }),
-      f('listing', 'description_min', 'أقل طول للوصف', 'int', { unit: 'حرف', ceiling: 10000 }),
+      f('listing', 'description_min', 'أقل طول للوصف', 'int', {
+        unit: 'حرف',
+        ceiling: 10000,
+        softMax: autoTextWarning('الوصف', AUTO_TEXT_SAFE_MIN.description),
+      }),
       f('listing', 'description_max', 'أقصى طول للوصف', 'int', { unit: 'حرف', ceiling: 10000 }),
     ],
   },

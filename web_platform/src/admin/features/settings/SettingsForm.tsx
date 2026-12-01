@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { CheckboxField, TextField } from '@admin/ui'
 import { formatNumber } from '@admin/lib/format'
 import type { FormValues } from './types'
@@ -10,12 +11,26 @@ export interface SettingsFormProps {
   onChange: (path: string, value: string | boolean | string[]) => void
 }
 
-function intHint(fd: FieldDef, value: string): string | undefined {
+function intHint(fd: FieldDef, value: string): ReactNode {
   const parts: string[] = []
   if (fd.hint) parts.push(fd.hint)
-  if (fd.bytes && /^[1-9][0-9]*$/.test(value.trim())) parts.push(`يعادل ${formatMegabytes(Number(value.trim()))}.`)
+  const n = /^[1-9][0-9]*$/.test(value.trim()) ? Number(value.trim()) : null
+  if (fd.bytes && n !== null) parts.push(`يعادل ${formatMegabytes(n)}.`)
   if (fd.ceiling !== undefined) parts.push(`الحد التقني: ${formatNumber(fd.ceiling)}${fd.bytes ? ` (${formatMegabytes(fd.ceiling)})` : ''}.`)
-  return parts.length ? parts.join(' ') : undefined
+  const text = parts.length ? parts.join(' ') : undefined
+  // تنبيه غير مانع: الخادم يقبل القيمة، لكن لها أثر على التطبيق.
+  if (fd.softMax && n !== null && n > fd.softMax.value) {
+    return (
+      <>
+        {text}
+        <span className="field-warning" data-testid={`soft-warning-${fd.path}`}>
+          <span aria-hidden="true">⚠ </span>
+          {fd.softMax.warning}
+        </span>
+      </>
+    )
+  }
+  return text
 }
 
 /** نموذج الإعدادات مولد من مفاتيح المحتوى المعروفة، مقسم إلى مجموعات. */
