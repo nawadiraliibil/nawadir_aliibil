@@ -289,3 +289,15 @@
 
 - `DraftValidation.defaults` يكمّل العنوان والوصف المولدين مرة واحدة إن قصرا عن الحد الأدنى. بقوائم اليوم أقصر الناتج نحو 32 حرفًا للعنوان و89 للوصف؛ إن رُفع `listing.title_min` أو `description_min` فوق ذلك فسيرفض الخادم نشر إعلان لم يكتب صاحبه عنوانًا أو وصفًا، والخطأ على حقل مطوي لم يره.
 - اللوحة تنبّه دون منع عند تجاوز 30 للعنوان و85 للوصف (`AUTO_TEXT_SAFE_MIN` في `features/settings/schema.ts`). مقترح للجوال (غير ملزم): تكرار التكملة حتى يبلغ الحد، فيُستغنى عن هذا القيد. إن تغيّر منطق التوليد فليُحدَّث الحدّان في اللوحة.
+
+## INT-005 — تحديث: النطاق صار متاحًا (2026-12-02، ADMIN-LANDING-20261202)
+
+- الكاتب: ADMIN / Claude Code. الحالة: **مفتوح؛ يحتاج إسنادًا**.
+- ما تغيّر: النطاق `nawaderalibil.com` صار في مشروع Vercel `nawader-landing` (المجلد `web_platform/landing/`) بصفحة «قريبًا» ثابتة (TEAM-DEC-018).
+- ما يحتاجه الجوال ليفعّل الروابط، ولم يُنفذ:
+  1. قرار `SHARE_BASE_URL=https://nawaderalibil.com`.
+  2. ملف `/.well-known/assetlinks.json`: يحتاج بصمة SHA-256 لشهادة توقيع Android (مفتاح الرفع ومفتاح Google Play).
+  3. ملف `/.well-known/apple-app-site-association`: يحتاج Team ID وBundle ID لـ iOS.
+  4. صفحة معاينة الإعلان `/l/{public_ref}`: هي جزء من الموقع العام، وتحتاج دالة القراءة العامة.
+- طريقة الإضافة: الملفان (1–3) يمكن وضعهما في `web_platform/landing/.well-known/` بإسناد صريح. ملف Apple بلا امتداد، ويحتاج ترويسة `Content-Type: application/json` في `web_platform/landing/vercel.json`.
+- معايير القبول: AD-AC-013، ونجاح أداتي التحقق من Google وApple على النطاق.

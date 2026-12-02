@@ -1264,3 +1264,58 @@
 - المشروع `nawadir-aliibil` (فريق nawadir) مربوط بـGitHub ويُنشر من `main` تلقائيًا؛ الإنتاج على `nawadir-aliibil.vercel.app`. نشر الالتزام 25951cb جاهز (READY).
 - الفحوص على الإنتاج: `/` و`/admin` و`/admin/listings` و`/admin/settings` كلها 200 بصفحة اللوحة (لا 404 عند الفتح المباشر أو التحديث)؛ الترويسات الأربع حاضرة؛ ملفات `/assets/` تُقدَّم بنوعها الصحيح.
 - ملاحظة: حماية Vercel Authentication مفعلة لنسخ المعاينة (روابط النشر الفردية) لا لعنوان الإنتاج.
+
+### ADMIN-VERCEL-20261201 — نطاق اللوحة admin.nawaderalibil.com
+
+- التاريخ: 2026-12-02 — Asia/Riyadh؛ Claude Code (ADMIN) عبر Vercel MCP وفحوص curl. الحالة: **منفذ ومتحقق منه**.
+- الإعداد: أضيف النطاق الفرعي `admin.nawaderalibil.com` إلى مشروع `nawadir-aliibil`، وأضاف المستخدم في GoDaddy سجل CNAME للاسم `admin` يشير إلى عنوان Vercel الخاص بالمشروع. لم تُغيَّر سجلات النطاق الرئيسي `nawaderalibil.com`.
+- الفحوص الفعلية:
+  - Vercel يرى النطاق مضبوطًا عبر CNAME (`misconfigured: false`).
+  - الشهادة من Let's Encrypt وتغطي `admin.nawaderalibil.com`، وصالحة من 2026-12-02 إلى 2027-03-02. يجددها Vercel تلقائيًا.
+  - `/` و`/admin` و`/admin/listings` و`/admin/settings` و`/admin/overview` كلها 200 بعنوان «لوحة إدارة نوادر الإبل».
+  - الترويسات الأربع حاضرة، ومعها `Strict-Transport-Security` من Vercel.
+  - `http://` يُحوَّل بالرمز 308 إلى `https://`.
+- لا تحتاج مصادقة Supabase إلى تعديل: اللوحة لا تستخدم روابط إعادة توجيه في تسجيل الدخول (لا `redirectTo` ولا `emailRedirectTo` في `web_platform/src`).
+- لم يُختبر تسجيل الدخول على النطاق الجديد لأنه يتطلب TOTP. عنوان `nawadir-aliibil.vercel.app` ما زال يعمل.
+
+## ADMIN-LANDING-20261202 — صفحة تعريفية «قريبًا» على النطاق الأساسي
+
+- التاريخ: 2026-12-02 — Asia/Riyadh؛ الجانب ADMIN بإسناد صريح من المستخدم: «إنشاء صفحة تعريفية بالتطبيقات وربطها بالدومين الأساسي… تظهر قريبًا فقط حتى ننشر تطبيق الأندرويد في Google Play وتطبيق الآيفون في App Store… وتظهر في محركات البحث بقوة». الحالة: جارٍ.
+- النطاق: صفحة ثابتة مستقلة في `web_platform/landing/` (HTML وCSS وJS بلا اعتماديات ولا بناء)، ومشروع Vercel مستقل لها على `nawaderalibil.com` و`www`، وسجلات `docs/shared/`.
+- خارج النطاق: لوحة الإدارة وإعداداتها (`web_platform/src/`، و`web_platform/vercel.json`، و`index.html`، و`package.json`)، والجوال، و`supabase/`، و`contracts/`. الموقع العام الكامل (AD-FR-035) وملفات ربط التطبيق (INT-005) يبقيان غير مسندين.
+- معايير القبول: الصفحة تعمل على `https://nawaderalibil.com` وتحول `www` إليه؛ قابلة للفهرسة (لا noindex)، ولها sitemap وrobots وبيانات منظمة ووسوم مشاركة؛ عربية RTL متجاوبة وسريعة وتحترم «تقليل الحركة»؛ لا تدعي ميزة خارج النطاق المعتمد، ولا روابط متاجر قبل النشر.
+
+### ADMIN-LANDING-20261202 — تسليم: الصفحة جاهزة محليًا، والمشروع والنطاقان مضبوطة في Vercel
+
+- التاريخ: 2026-12-02 — Asia/Riyadh؛ Claude Code (ADMIN). الحالة: **منفذ محليًا؛ النشر ينتظر الدفع إلى `main` وتعديل DNS في GoDaddy**.
+- الملفات الجديدة في `web_platform/landing/`:
+  - `index.html` و`404.html` و`assets/site.css` و`assets/site.js`.
+  - الشعارات: `assets/emblem.svg` و`assets/emblem-gold.svg` و`favicon.svg`.
+  - الخطوط: `assets/fonts/` مع رخص OFL.
+  - صور الهاتفين التوضيحية: `assets/img/` من التصميم المعتمد.
+  - الأيقونات: `favicon.ico` و`apple-touch-icon.png` و`icon-192.png` و`icon-512.png`.
+  - صورة المشاركة: `og-image.jpg` (1200×630).
+  - الإعدادات: `robots.txt` و`sitemap.xml` و`site.webmanifest` و`vercel.json` و`.vercelignore`.
+  - التوثيق: `README.md`.
+- المحتوى:
+  - **البطل:** ليل صحراوي فيه هلال الشعار والجمل يمشي (حركة شاشة التحميل نفسها)، ونجوم وكثبان، وشارتا «قريبًا على Google Play / App Store» بلا روابط.
+  - **الأقسام:** ست ميزات موجودة فعلًا في التطبيق، وهاتفان توضيحيان، وثلاث خطوات، والسلالات الـ12 والمناطق الـ13 من قوائم الإدارة، وثمانية أسئلة شائعة.
+  - **محركات البحث:**
+    - العنوان والوصف ومعهما canonical وhreflang، ووسوم Open Graph وTwitter.
+    - بيانات منظمة JSON-LD: Organization وWebSite وWebPage وMobileApplication وFAQPage.
+    - robots وsitemap، ومحتوى نصي كامل دون الحاجة إلى JavaScript.
+  - **الأمان:** ترويسات منها سياسة محتوى صارمة (`script-src 'self'`)، و`/assets/` مخزنة سنة.
+- Vercel:
+  - المشروع `nawader-landing` (`prj_OcqRkl8mdqQk2y8zsszqayKf3eMS`)، مربوط بالمستودع، والمجلد الجذر `web_platform/landing`، بلا بناء، ويتخطى النشر إن لم يتغير المجلد.
+  - أضيف النطاقان: `nawaderalibil.com`، و`www` يحوّل إليه بالرمز 308.
+  - `misconfigured: true` حتى يُعدَّل DNS.
+- الفحوص الفعلية (خادم محلي وChrome بلا واجهة عبر puppeteer-core، خارج المستودع):
+  - لقطات 1440 و820 و390: لا أخطاء في وحدة التحكم، ولا طلبات فاشلة، ولا تمدد أفقي.
+  - المشي يعمل، ويتوقف مع «تقليل الحركة».
+  - JSON-LD وwebmanifest وvercel.json تُحلَّل بلا خطأ، ولا مرجع مفقود.
+  - العرض الأول نحو 65 كيلوبايت مضغوطًا.
+  - لم يُختبر على النطاق بعد، ولا بأدوات Google (Rich Results وPageSpeed).
+- المطلوب من المستخدم:
+  1. الموافقة على الدفع إلى `main` (ينشر Vercel الصفحة منه).
+  2. في GoDaddy: سجلا A للاسم `@` إلى `216.198.79.1` و`64.29.17.1` بدل `3.33.130.190` و`15.197.148.33`، وسجل CNAME للاسم `www` إلى `6b078361b52f8519.vercel-dns-017.com`. لا تغيير لسجل `admin` ولا لسجلات MX وTXT.
+  3. بعد التشغيل: إضافة النطاق إلى Google Search Console وإرسال `sitemap.xml`.
