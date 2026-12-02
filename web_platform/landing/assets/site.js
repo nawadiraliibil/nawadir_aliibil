@@ -138,50 +138,172 @@
     sync();
   }
 
+  var hasIO = 'IntersectionObserver' in window;
+  var fold = window.innerHeight;
+  var below = function (el) { return el.getBoundingClientRect().top > fold; };
+  var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
+  var wide = window.matchMedia ? window.matchMedia('(min-width: 861px)') : null;
+  var finePointer = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
+
   // ------------------------------------------------------------ ظهور الأقسام عند الوصول إليها
-  var items = document.querySelectorAll('[data-reveal]');
-  if (items.length && 'IntersectionObserver' in window && !reduced()) {
-    var io = new IntersectionObserver(function (entries) {
+  // ما يظهر الآن على الشاشة يبقى كما هو؛ الإخفاء المؤقت لما تحتها فقط.
+  var revealIO = null;
+  if (hasIO && !reduced()) {
+    revealIO = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
-        if (e.isIntersecting) {
-          e.target.classList.add('is-in');
-          io.unobserve(e.target);
-        }
+        if (!e.isIntersecting) return;
+        var t = e.target;
+        if (t.hasAttribute('data-stagger')) each(t.children, function (c) { c.classList.add('is-in'); });
+        else t.classList.add('is-in');
+        revealIO.unobserve(t);
       });
-    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 });
-    var fold = window.innerHeight;
-    items.forEach(function (el) {
-      // ما يظهر الآن على الشاشة يبقى ظاهرًا كما هو؛ الإخفاء المؤقت لما تحتها فقط.
-      if (el.getBoundingClientRect().top > fold) {
-        el.classList.add('pre-reveal');
-        io.observe(el);
-      }
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.06 });
+
+    each(document.querySelectorAll('[data-reveal]'), function (el) {
+      if (!below(el)) return;
+      el.classList.add('pre-reveal');
+      revealIO.observe(el);
+    });
+
+    // المجموعات تظهر بطاقة بعد أخرى. خطوات «كيف يعمل» تتبع توهج المسار، فيديرها قسمها.
+    each(document.querySelectorAll('[data-stagger]'), function (group) {
+      if (!below(group)) return;
+      var steps = group.classList.contains('steps');
+      var gap = steps ? (wide && wide.matches ? 900 : 120) : 90;
+      each(group.children, function (c, i) {
+        c.style.setProperty('--d', ((steps && wide && wide.matches ? 100 : 0) + i * gap) + 'ms');
+        c.classList.add('pre-reveal');
+      });
+      if (!steps) revealIO.observe(group);
     });
   }
 
-  // ------------------------------------------------------------ عمق خفيف للكثبان مع التمرير
+  // ------------------------------------------------------------ مسار الخطوات: يمتد الخط وتتوهج الدوائر بالترتيب
+  var journey = document.querySelector('.journey');
+  if (journey) {
+    var light = function () {
+      journey.classList.add('is-on');
+      each(journey.querySelectorAll('.step'), function (s) { s.classList.add('is-in'); });
+    };
+    if (!hasIO || reduced()) light();
+    else {
+      var jIO = new IntersectionObserver(function (entries) {
+        if (entries[entries.length - 1].isIntersecting) {
+          light();
+          jIO.disconnect();
+        }
+      }, { rootMargin: '0px 0px -12% 0px', threshold: 0.15 });
+      jIO.observe(journey);
+    }
+  }
+
+  // ------------------------------------------------------------ عدّاد الأرقام (النص الأصلي في الصفحة هو الرقم النهائي)
+  if (hasIO && !reduced()) {
+    var countIO = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        countIO.unobserve(e.target);
+        var el = e.target;
+        var to = Number(el.getAttribute('data-to')) || 0;
+        var t0 = 0;
+        var tick = function (t) {
+          if (!t0) t0 = t;
+          var p = Math.min(1, (t - t0) / 1500);
+          el.textContent = String(Math.round(to * (1 - Math.pow(1 - p, 3))));
+          if (p < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+    }, { threshold: 0.6 });
+    each(document.querySelectorAll('.count[data-to]'), function (el) {
+      if (!below(el)) return;
+      el.textContent = '0';
+      countIO.observe(el);
+    });
+  }
+
+  // ------------------------------------------------------------ تمييز القسم الحالي في الشريط العلوي
+  var links = {};
+  each(document.querySelectorAll('.nav a[href^="#"]'), function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  if (hasIO) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        var a = links[e.target.id];
+        if (!a) return;
+        a.classList.toggle('is-active', e.isIntersecting);
+        if (e.isIntersecting) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
+      });
+    }, { rootMargin: '-45% 0px -54% 0px' });
+    Object.keys(links).forEach(function (id) {
+      var sec = document.getElementById(id);
+      if (sec) spy.observe(sec);
+    });
+  }
+
+  // ------------------------------------------------------------ التمرير: شريط زجاجي، وعمق خفيف للكثبان
+  var bar = document.querySelector('.topbar');
   var far = document.querySelector('.dune-far');
   var mid = document.querySelector('.dune-mid');
-  if (far && mid) {
-    var ticking = false;
-    var apply = function () {
-      ticking = false;
-      if (reduced()) {
-        far.style.transform = '';
-        mid.style.transform = '';
-        return;
-      }
-      var yv = Math.min(window.scrollY, window.innerHeight);
-      // الطبقة الأبعد تتأخر أكثر، فيبدو العمق.
-      far.style.transform = 'translateY(' + (yv * 0.06).toFixed(1) + 'px)';
-      mid.style.transform = 'translateY(' + (yv * 0.03).toFixed(1) + 'px)';
+  var ticking = false;
+  var onScroll = function () {
+    ticking = false;
+    var y = window.scrollY;
+    if (bar) bar.classList.toggle('is-scrolled', y > 24);
+    if (!far || !mid) return;
+    if (reduced()) {
+      far.style.transform = '';
+      mid.style.transform = '';
+      return;
+    }
+    var yv = Math.min(y, window.innerHeight);
+    // الطبقة الأبعد تتأخر أكثر، فيبدو العمق.
+    far.style.transform = 'translateY(' + (yv * 0.06).toFixed(1) + 'px)';
+    mid.style.transform = 'translateY(' + (yv * 0.03).toFixed(1) + 'px)';
+  };
+  window.addEventListener('scroll', function () {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(onScroll);
+    }
+  }, { passive: true });
+  onMotionChange(onScroll);
+  onScroll();
+
+  // ------------------------------------------------------------ ميل خفيف نحو المؤشر (الشعار والنجوم، والهاتفان)
+  var tiltOn = function (area, target, apply) {
+    if (!area || !target) return;
+    var x = 0;
+    var y = 0;
+    var queued = 0;
+    var flush = function () {
+      queued = 0;
+      apply(target, x, y);
     };
-    window.addEventListener('scroll', function () {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(apply);
-      }
-    }, { passive: true });
-    onMotionChange(apply);
-  }
+    var queue = function () { if (!queued) queued = requestAnimationFrame(flush); };
+    area.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse' || reduced() || !(finePointer && finePointer.matches)) return;
+      var r = area.getBoundingClientRect();
+      x = (e.clientX - r.left) / r.width - 0.5;
+      y = (e.clientY - r.top) / r.height - 0.5;
+      queue();
+    });
+    area.addEventListener('pointerleave', function () {
+      x = 0;
+      y = 0;
+      queue();
+    });
+  };
+  var hero = document.querySelector('.hero');
+  tiltOn(hero, hero, function (el, x, y) {
+    el.style.setProperty('--ry', (x * 14).toFixed(2) + 'deg');
+    el.style.setProperty('--rx', (-y * 10).toFixed(2) + 'deg');
+    el.style.setProperty('--px', (-x * 22).toFixed(1) + 'px');
+    el.style.setProperty('--py', (-y * 14).toFixed(1) + 'px');
+  });
+  var phones = document.querySelector('.phones');
+  tiltOn(document.querySelector('.showcase'), phones, function (el, x, y) {
+    el.style.setProperty('--sx', (x * 10).toFixed(2) + 'deg');
+    el.style.setProperty('--sy', (-y * 7).toFixed(2) + 'deg');
+  });
 })();
