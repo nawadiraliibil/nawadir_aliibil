@@ -393,7 +393,6 @@ p { text-wrap: pretty; }
   border-radius: 50%;
   animation: spin 90s linear infinite;
 }
-.showcase figcaption { margin-top: 24px; color: var(--muted); font-size: .9rem; text-align: center; }
 
 /* هاتفان توضيحيان: الواجهة مبنية بعرض 390 كما في التصميم المعتمد ثم تصغَّر (--s = (--pw - 18) / 390، و--ph = --pw × 2.165).
    الخلفي على اليمين والأمامي على اليسار، فلا يُحجب يمين أي واجهة (بداية السطر). */
