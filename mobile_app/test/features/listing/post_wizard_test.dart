@@ -186,6 +186,30 @@ void main() {
       expect(DraftValidation.defaults(own, s), isEmpty);
     });
 
+    test('النص المولد يبلغ الحد الأدنى مهما رُفع (INT-011)', () {
+      const form = DraftForm({
+        'breed_id': 2,
+        'sex': 'FEMALE',
+        'region_id': 1,
+        'city_id': 2,
+        'offer_type': DraftForm.offerFixed,
+      });
+      final json = Map<String, dynamic>.from(
+        fixture('published-settings') as Map,
+      );
+      final settings = Map<String, dynamic>.from(json['settings'] as Map);
+      settings['listing'] = {
+        ...Map<String, dynamic>.from(settings['listing'] as Map),
+        'title_min': 60,
+        'description_min': 200,
+      };
+      json['settings'] = settings;
+      final raised = PublishedSettings.fromJson(json);
+      final d = DraftValidation.defaults(form, raised);
+      expect((d['title'] as String).length, greaterThanOrEqualTo(60));
+      expect((d['description'] as String).length, greaterThanOrEqualTo(200));
+    });
+
     test('بيانات الإبل: حدود العنوان والعمر و«أخرى» تتطلب اسم السلالة', () {
       const ok = DraftForm({
         'title': 'ناقة وضح أصيلة للبيع',

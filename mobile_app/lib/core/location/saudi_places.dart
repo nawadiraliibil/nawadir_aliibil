@@ -10,14 +10,16 @@ const double kNearestCityMaxKm = 250;
 /// أقرب مدينة فعالة في [lookups] إلى [at]، أو `null` إن لم توجد مدينة معروفة
 /// الإحداثيات ضمن [kNearestCityMaxKm].
 ///
-/// جدولا المناطق والمدن في الخادم بلا إحداثيات، فالمطابقة باسم المدينة داخل
-/// منطقتها مع [_cityCoords]. مدينة أضافتها الإدارة أو غيّرت اسمها لا تُختار
-/// تلقائيًا، وتبقى متاحة يدويًا.
+/// تُفضَّل إحداثيات الخادم ([City.lat] و[City.lng]) إن وُجدت، وإلا فالمطابقة
+/// باسم المدينة داخل منطقتها مع [_cityCoords] احتياطًا للخوادم القديمة أو لمدينة
+/// بلا إحداثيات. مدينة بلا الاثنين لا تُختار تلقائيًا وتبقى متاحة يدويًا.
 City? nearestCity(Lookups lookups, LatLng at) {
   City? best;
   var bestKm = kNearestCityMaxKm;
   for (final city in lookups.cities) {
-    final c = _cityCoords[city.regionId]?[city.nameAr];
+    final c = (city.lat != null && city.lng != null)
+        ? (city.lat!, city.lng!)
+        : _cityCoords[city.regionId]?[city.nameAr];
     if (c == null) continue;
     final km = distanceKm(at, LatLng(c.$1, c.$2));
     if (km <= bestKm) {

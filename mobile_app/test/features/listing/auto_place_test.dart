@@ -56,6 +56,28 @@ void main() {
     expect(lookups.region(jeddah?.regionId)?.nameAr, 'مكة المكرمة');
   });
 
+  test('إحداثيات الخادم تُفضَّل، ومدينة جديدة بها تُختار دون جدول مضمَّن', () {
+    const fresh = City(
+      id: 9001,
+      nameAr: 'مدينة جديدة',
+      regionId: 1,
+      lat: 30.0,
+      lng: 41.0,
+    );
+    final base = _lookups;
+    final lookups = Lookups(
+      regions: base.regions,
+      cities: [...base.cities, fresh],
+      breeds: base.breeds,
+    );
+    expect(nearestCity(lookups, const LatLng(30.0, 41.0))?.id, 9001);
+    // مدينة بلا إحداثيات لا تُختار إلا إن وُجدت في الجدول المضمَّن.
+    expect(
+      City.fromJson({'id': 1, 'name_ar': 'س', 'region_id': 1}).lat,
+      isNull,
+    );
+  });
+
   testWidgets('إعلان جديد: المنطقة والمدينة تُملآن من موقع الجهاز', (
     tester,
   ) async {

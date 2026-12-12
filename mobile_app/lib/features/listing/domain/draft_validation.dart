@@ -96,7 +96,10 @@ abstract final class DraftValidation {
     if ((f.title?.trim() ?? '').isEmpty) {
       var t = '$breed $sex ${f.isAuction ? 'في مزاد' : 'للبيع'}';
       if (city != null) t = '$t في $city';
-      if (t.length < l.titleMin) t = '$t - نوادر الإبل';
+      // تكرار التكملة حتى بلوغ الحد الأدنى مهما رُفع من الإعدادات (INT-011).
+      while (t.length < l.titleMin) {
+        t = '$t - نوادر الإبل';
+      }
       if (t.length > l.titleMax) t = t.substring(0, l.titleMax);
       out['title'] = t;
     }
@@ -110,7 +113,9 @@ abstract final class DraftValidation {
           'الموقع: ${[?region, ?city].join(' · ')}',
       ];
       var d = parts.join('، ');
-      if (d.length < l.descriptionMin) d = '$d. للتواصل استخدم أرقام الإعلان.';
+      while (d.length < l.descriptionMin) {
+        d = '$d. للتواصل استخدم أرقام الإعلان.';
+      }
       if (d.length > l.descriptionMax) d = d.substring(0, l.descriptionMax);
       out['description'] = d;
     }

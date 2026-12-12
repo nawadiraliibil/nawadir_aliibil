@@ -15,17 +15,30 @@ class Region {
 }
 
 class City {
-  const City({required this.id, required this.nameAr, required this.regionId});
+  const City({
+    required this.id,
+    required this.nameAr,
+    required this.regionId,
+    this.lat,
+    this.lng,
+  });
 
   factory City.fromJson(Map<String, dynamic> j) => City(
     id: j['id'] as int,
     nameAr: j['name_ar'] as String,
     regionId: j['region_id'] as int,
+    lat: (j['lat'] as num?)?.toDouble(),
+    lng: (j['lng'] as num?)?.toDouble(),
   );
 
   final int id;
   final String nameAr;
   final int regionId;
+
+  /// إحداثيات مركز المدينة من الخادم (INT-011)؛ `null` إن لم تُدخل بعد أو كان
+  /// الخادم أقدم، فيُستعمل الجدول المضمَّن احتياطًا.
+  final double? lat;
+  final double? lng;
 }
 
 class Breed {
