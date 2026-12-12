@@ -48,7 +48,8 @@
         "COMMENTS_CLOSED",
         "FOLLOW_LIMIT_REACHED",
         "RATING_NOT_ELIGIBLE",
-        "RATING_EXISTS"
+        "RATING_EXISTS",
+        "PAYMENT_REQUIRED"
       ]
     },
     "details": {

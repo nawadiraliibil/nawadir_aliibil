@@ -367,6 +367,16 @@ const schemas = {
     }),
   },
 
+  // الدفع عبر ميسر (TEAM-DEC-019، 1.7.0)
+  "listing-payment-status": {
+    title: "رد get_listing_payment_status",
+    description: "حالة اشتراك الدفع لإعلان المالك. المبلغ بالهللات (2300 = 23 ريالًا).",
+    ...object({
+      listing_id: uuid, enforced: bool, amount_halalas: int, currency: { const: "SAR" },
+      period_days: int, paid_until: nullable(time), active: bool, can_pay: bool,
+    }),
+  },
+
   // الدعايات التجارية (TEAM-DEC-017، 1.6.0)
   "promotion-public": {
     title: "عنصر items في رد list_active_promotions",

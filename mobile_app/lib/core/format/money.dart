@@ -31,3 +31,6 @@ String formatShortTime(DateTime utc, {DateTime? now}) {
   }
   return '${t.day}/${t.month}';
 }
+
+/// مبلغ بالهللات كريالات: 2300 ← «23»، و2350 ← «23.50» (دون كسور عشرية عائمة).
+String formatHalalas(int halalas) => formatMoney(halalas / 100);

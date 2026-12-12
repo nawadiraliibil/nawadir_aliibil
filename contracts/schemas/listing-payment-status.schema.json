@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/listing-payment-status.schema.json",
+  "title": "رد get_listing_payment_status",
+  "description": "حالة اشتراك الدفع لإعلان المالك. المبلغ بالهللات (2300 = 23 ريالًا).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "listing_id",
+    "enforced",
+    "amount_halalas",
+    "currency",
+    "period_days",
+    "paid_until",
+    "active",
+    "can_pay"
+  ],
+  "properties": {
+    "listing_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "enforced": {
+      "type": "boolean"
+    },
+    "amount_halalas": {
+      "type": "integer"
+    },
+    "currency": {
+      "const": "SAR"
+    },
+    "period_days": {
+      "type": "integer"
+    },
+    "paid_until": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "active": {
+      "type": "boolean"
+    },
+    "can_pay": {
+      "type": "boolean"
+    }
+  }
+}

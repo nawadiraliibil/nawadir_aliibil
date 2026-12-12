@@ -85,6 +85,10 @@ class _FinishStepState extends ConsumerState<FinishStep> {
         );
       case AppErrorCode.mediaNotReady:
         setState(() => _mediaBlocker = 'انتظر اكتمال رفع الصور.');
+      case AppErrorCode.paymentRequired:
+        // الدفع مفعّل: المسودة محفوظة، فيسدد المالك من شاشة الإعلان ثم ينشره.
+        final id = ref.read(postControllerProvider).listingId;
+        if (id != null) await context.push(Routes.myListing(id));
       case AppErrorCode.profileIncomplete || AppErrorCode.policiesNotAccepted:
         ref.invalidate(myAccountProvider);
         await context.push<bool>(Routes.accountComplete);

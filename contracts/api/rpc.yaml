@@ -10,7 +10,7 @@
 # الأخطاء: الرمز في message والتفاصيل JSON في details بحالة SQL ‏P0001؛
 # انظر api/errors.json. الرد jsonb ما لم يذكر غير ذلك.
 
-version: "1.6.0"
+version: "1.7.0"
 functions:
   accept_policies:
     description: "تسجيل موافقة صاحب الجلسة على نصوص سارية. تكرار الطلب لا يغير تاريخ الموافقة."
@@ -397,6 +397,25 @@ functions:
     idempotency: "التكرار آمن."
     requirement: "AD-FR-033"
     since: "0.3.0"
+  attach_payment_invoice:
+    description: "service_role فقط: يربط الدفعة بفاتورة ميسر ورابط صفحة الدفع."
+    access: "service"
+    arguments: "p_payment_id uuid, p_invoice_id text, p_checkout_url text"
+    returns: "void"
+    errors: [NOT_FOUND]
+    note: "لا يستدعيها العميل؛ تستدعيها دالة Edge ‏create-payment."
+    requirement: "TEAM-DEC-019"
+    since: "1.7.0"
+  begin_listing_payment:
+    description: "service_role فقط: يبدأ دفعة اشتراك لإعلان المالك أو يعيد دفعة حديثة قائمة. حد 10 دفعات/ساعة للمستخدم."
+    access: "service"
+    arguments: "p_user uuid, p_listing_id uuid"
+    returns: "jsonb"
+    errors: [NOT_FOUND, INVALID_STATE, ACCOUNT_SUSPENDED, RATE_LIMITED]
+    idempotency: "دفعة حديثة (أقل من 30 دقيقة) بفاتورة قائمة تعاد ولا تنشأ فاتورة ثانية."
+    note: "لا يستدعيها العميل؛ تستدعيها دالة Edge ‏create-payment."
+    requirement: "TEAM-DEC-019"
+    since: "1.7.0"
   bump_listing:
     description: "تجديد ظهور إعلان منشور بعد مرور المهلة. لا يغير محتواه ولا تاريخ نشره الأول."
     access: "user"
@@ -414,6 +433,16 @@ functions:
     note: "لمرسل الدفع push-dispatch فقط."
     requirement: "AD-FR-016"
     since: "0.3.0"
+  complete_listing_payment:
+    description: "service_role فقط: يؤكد دفعة تحقق منها الخادم لدى ميسر (المبلغ بالهللات والعملة SAR) ويمدد الاشتراك ويعيد نشر ما أرشفه الانتهاء. آمنة للتكرار."
+    access: "service"
+    arguments: "p_invoice_id text, p_moyasar_payment_id text, p_amount integer, p_currency text"
+    returns: "jsonb"
+    errors: [NOT_FOUND, VALIDATION_FAILED]
+    idempotency: "الدفعة المؤكدة تعاد (already_paid=true) دون تمديد ثانٍ."
+    note: "لا يستدعيها العميل؛ تستدعيها دالتا Edge ‏moyasar-webhook وconfirm-payment بعد التحقق من الدفعة لدى ميسر. المبلغ بالهللات يطابق المطلوب وإلا VALIDATION_FAILED."
+    requirement: "TEAM-DEC-019"
+    since: "1.7.0"
   complete_push:
     description: "للمرسل (service_role): يسجل نتيجة الإرسال ويعطل الرموز غير الصالحة."
     access: "service"
@@ -483,6 +512,15 @@ functions:
     note: "تحفظ الصيغة السابقة في سجل التعديلات."
     requirement: "AD-FR-029"
     since: "1.0.0"
+  expire_unpaid_listings:
+    description: "service_role فقط: يؤرشف المنشور الذي انتهى اشتراكه ويعلّمه auto_expired ليعود عند التجديد. يعيد عدد ما أُرشف. لا شيء إن كان الإنفاذ مغلقًا."
+    access: "service"
+    arguments: ""
+    returns: "integer"
+    errors: []
+    note: "لمجدول خارجي دوري: يؤرشف المنشور الذي انتهى اشتراكه ويعيد عدد ما أُرشف؛ لا شيء ما دام الإنفاذ مغلقًا."
+    requirement: "TEAM-DEC-019"
+    since: "1.7.0"
   finalize_listing_media:
     description: "تثبيت نتيجة فحص ملف مرفوع. لدور الخادم فقط."
     access: "service"
@@ -519,6 +557,15 @@ functions:
     note: "الرد وفق schemas/listing-detail. غير المنشور NOT_FOUND بالرد نفسه لكل الأسباب."
     requirement: "AD-FR-011، AD-FR-013"
     since: "0.2.0"
+  get_listing_payment_status:
+    description: "حالة اشتراك الدفع لإعلان المالك: هل الإنفاذ مفعل، المبلغ بالهللات (SAR)، مدة الاشتراك بالأيام، موعد الانتهاء، وهل هو ساري."
+    access: "user"
+    arguments: "p_listing_id uuid"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, ACCOUNT_SUSPENDED, NOT_FOUND]
+    note: "حالة اشتراك الدفع لإعلان المالك: enforced وamount_halalas وcurrency (SAR) وperiod_days وpaid_until وactive وcan_pay. schemas/listing-payment-status."
+    requirement: "TEAM-DEC-019"
+    since: "1.7.0"
   get_my_account:
     description: "ملف المستخدم صاحب الجلسة، والنصوص التي تنتظر موافقته، وأهليته للنشر."
     access: "user"
@@ -578,6 +625,15 @@ functions:
     errors: [AUTH_REQUIRED, FORBIDDEN, NOT_FOUND]
     requirement: "AD-FR-031"
     since: "0.3.0"
+  list_pending_payments:
+    description: "service_role فقط: دفعات المالك المعلقة لإعلان (آخر 7 أيام) بمعرفات فواتيرها."
+    access: "service"
+    arguments: "p_user uuid, p_listing_id uuid"
+    returns: "jsonb"
+    errors: []
+    note: "لا يستدعيها العميل؛ تستدعيها دالة Edge ‏confirm-payment."
+    requirement: "TEAM-DEC-019"
+    since: "1.7.0"
   mark_notifications_read:
     description: "تعليم إشعارات صاحب الجلسة كمقروءة ويعيد عددها. دون معرفات: كل غير المقروء."
     access: "user"
@@ -759,7 +815,7 @@ functions:
     access: "user"
     arguments: "p_listing_id uuid, p_request_id uuid"
     returns: "jsonb"
-    errors: [AUTH_REQUIRED, FORBIDDEN, ACCOUNT_SUSPENDED, NOT_FOUND, PROFILE_INCOMPLETE, POLICIES_NOT_ACCEPTED, INVALID_STATE, MEDIA_NOT_READY, VALIDATION_FAILED, RATE_LIMITED]
+    errors: [AUTH_REQUIRED, FORBIDDEN, ACCOUNT_SUSPENDED, NOT_FOUND, PROFILE_INCOMPLETE, POLICIES_NOT_ACCEPTED, INVALID_STATE, MEDIA_NOT_READY, VALIDATION_FAILED, RATE_LIMITED, PAYMENT_REQUIRED]
     idempotency: "p_request_id: الطلب المكرر لا ينشئ إرسالًا ثانيًا ويعيد الحالة الحالية."
     note: "ينشر مباشرة (1.2.0، TEAM-DEC-013): لا مراجعة؛ يعيد listing.status = PUBLISHED وversion.status = APPROVED مع published_version_id = current_version_id وfirst_published_at وlast_published_at وnext_bump_at. DRAFT -> PUBLISHED (أول نشر يحتسب حد 5/24 ساعة ويطلق follow.new_listing)؛ PUBLISHED بمسودة تعديل -> تسري النسخة الجديدة فورًا دون اختفاء ودون رفع الترتيب. المخفي HIDDEN وغيره من الحالات غير DRAFT/PUBLISHED يرفع INVALID_STATE. يلزم أحد الرقمين contact_phone أو contact_whatsapp_phone على الأقل، ويبقى وقت الموافقة على نشر الرقم مطلوبًا؛ وإلا VALIDATION_FAILED بالحقلين."
     requirement: "AD-FR-003، AD-FR-008، AD-FR-009، AD-NFR-005"

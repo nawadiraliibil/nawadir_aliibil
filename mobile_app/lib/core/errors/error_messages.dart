@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../format/money.dart';
 import 'app_error.dart';
 
 /// رسالة عربية للمستخدم لكل خطأ. لا تعرض تفاصيل تقنية ولا أسماء جداول.
@@ -95,6 +96,13 @@ String errorMessage(AppError error) {
       };
     case AppErrorCode.ratingExists:
       return 'قيّمت هذا المعلن من قبل. يمكنك تعديل تقييمك.';
+    case AppErrorCode.paymentRequired:
+      final halalas = _int(d['amount_halalas']);
+      final price = halalas == null
+          ? ''
+          : ' (${formatHalalas(halalas)} ريالًا في الشهر)';
+      return 'نشر الإعلان يتطلب اشتراكًا شهريًا$price. '
+          'افتح الإعلان من «إعلاناتي» وسدّد الاشتراك ثم انشره.';
     case AppErrorCode.network:
       return 'تعذّر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.';
     case AppErrorCode.unknown:

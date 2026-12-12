@@ -231,7 +231,7 @@ const META = {
     access: "user",
     errors: [
       ...COMMON_OWNER, "PROFILE_INCOMPLETE", "POLICIES_NOT_ACCEPTED", "INVALID_STATE",
-      "MEDIA_NOT_READY", "VALIDATION_FAILED", "RATE_LIMITED",
+      "MEDIA_NOT_READY", "VALIDATION_FAILED", "RATE_LIMITED", "PAYMENT_REQUIRED",
     ],
     req: "AD-FR-003، AD-FR-008، AD-FR-009، AD-NFR-005", since: "0.1.0",
     note: "ينشر مباشرة (1.2.0، TEAM-DEC-013): لا مراجعة؛ يعيد listing.status = PUBLISHED وversion.status = APPROVED مع published_version_id = current_version_id وfirst_published_at وlast_published_at وnext_bump_at. DRAFT -> PUBLISHED (أول نشر يحتسب حد 5/24 ساعة ويطلق follow.new_listing)؛ PUBLISHED بمسودة تعديل -> تسري النسخة الجديدة فورًا دون اختفاء ودون رفع الترتيب. المخفي HIDDEN وغيره من الحالات غير DRAFT/PUBLISHED يرفع INVALID_STATE. يلزم أحد الرقمين contact_phone أو contact_whatsapp_phone على الأقل، ويبقى وقت الموافقة على نشر الرقم مطلوبًا؛ وإلا VALIDATION_FAILED بالحقلين.",
@@ -254,6 +254,33 @@ const META = {
     access: "user",
     errors: [...COMMON_OWNER, "INVALID_STATE", "AUCTION_TIME_PASSED", "BUMP_TOO_EARLY"],
     req: "AD-FR-030", since: "0.1.0",
+  },
+  // الدفع عبر ميسر (TEAM-DEC-019، INT-012، 1.7.0)
+  get_listing_payment_status: {
+    access: "user", errors: COMMON_OWNER, req: "TEAM-DEC-019", since: "1.7.0",
+    note: "حالة اشتراك الدفع لإعلان المالك: enforced وamount_halalas وcurrency (SAR) وperiod_days وpaid_until وactive وcan_pay. schemas/listing-payment-status.",
+  },
+  begin_listing_payment: {
+    access: "service", errors: ["NOT_FOUND", "INVALID_STATE", "ACCOUNT_SUSPENDED", "RATE_LIMITED"], req: "TEAM-DEC-019", since: "1.7.0",
+    note: "لا يستدعيها العميل؛ تستدعيها دالة Edge ‏create-payment.",
+    idempotency: "دفعة حديثة (أقل من 30 دقيقة) بفاتورة قائمة تعاد ولا تنشأ فاتورة ثانية.",
+  },
+  attach_payment_invoice: {
+    access: "service", errors: ["NOT_FOUND"], req: "TEAM-DEC-019", since: "1.7.0",
+    note: "لا يستدعيها العميل؛ تستدعيها دالة Edge ‏create-payment.",
+  },
+  list_pending_payments: {
+    access: "service", errors: [], req: "TEAM-DEC-019", since: "1.7.0",
+    note: "لا يستدعيها العميل؛ تستدعيها دالة Edge ‏confirm-payment.",
+  },
+  complete_listing_payment: {
+    access: "service", errors: ["NOT_FOUND", "VALIDATION_FAILED"], req: "TEAM-DEC-019", since: "1.7.0",
+    note: "لا يستدعيها العميل؛ تستدعيها دالتا Edge ‏moyasar-webhook وconfirm-payment بعد التحقق من الدفعة لدى ميسر. المبلغ بالهللات يطابق المطلوب وإلا VALIDATION_FAILED.",
+    idempotency: "الدفعة المؤكدة تعاد (already_paid=true) دون تمديد ثانٍ.",
+  },
+  expire_unpaid_listings: {
+    access: "service", errors: [], req: "TEAM-DEC-019", since: "1.7.0",
+    note: "لمجدول خارجي دوري: يؤرشف المنشور الذي انتهى اشتراكه ويعيد عدد ما أُرشف؛ لا شيء ما دام الإنفاذ مغلقًا.",
   },
   finalize_listing_media: {
     access: "service", errors: ["NOT_FOUND", "VERSION_IMMUTABLE"], req: "AD-FR-007", since: "0.1.0",

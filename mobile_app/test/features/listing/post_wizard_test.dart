@@ -146,15 +146,22 @@ void main() {
       expect(DraftValidation.price(const DraftForm({'price': 25000})), isEmpty);
     });
 
-    test('العنوان والوصف والحالة الصحية اختيارية، وما يُكتب منها يُتحقق منه', () {
-      const bare = DraftForm({'breed_id': 2, 'sex': 'FEMALE', 'age_months': 36});
-      expect(DraftValidation.data(bare, s), isEmpty);
-      expect(DraftValidation.description(bare, s), isEmpty);
-      expect(
-        DraftValidation.description(bare.set('description', 'قصير'), s),
-        contains('description'),
-      );
-    });
+    test(
+      'العنوان والوصف والحالة الصحية اختيارية، وما يُكتب منها يُتحقق منه',
+      () {
+        const bare = DraftForm({
+          'breed_id': 2,
+          'sex': 'FEMALE',
+          'age_months': 36,
+        });
+        expect(DraftValidation.data(bare, s), isEmpty);
+        expect(DraftValidation.description(bare, s), isEmpty);
+        expect(
+          DraftValidation.description(bare.set('description', 'قصير'), s),
+          contains('description'),
+        );
+      },
+    );
 
     test('الإكمال التلقائي يملأ الفارغ ولا يستبدل ما كتبه المعلن', () {
       const form = DraftForm({
@@ -386,54 +393,57 @@ void main() {
     expect(_field<TextField>('اسم السلالة'), findsNothing);
   });
 
-  testWidgets('مسار المزاد: موعد مستقبلي ومكان وموقع على الخريطة', (
-    tester,
-  ) async {
-    // شاشة طويلة ليظهر كل الحقول دون تمرير.
-    tester.view.physicalSize = const Size(800, 2400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final server = await _openWizard(tester);
-    await _tap(tester, 'مزاد حضوري');
-    await _pick(tester, 'السلالة', 'الوضح');
-    await _pickString(tester, 'الجنس', 'أنثى');
-    await _type(tester, 'العمر · شهر', '٣٦');
-    await _pick(tester, 'المنطقة', 'الرياض');
-    await _pick(tester, 'المدينة', 'الدرعية');
+  testWidgets(
+    'مسار المزاد: موعد مستقبلي ومكان وموقع على الخريطة',
+    (tester) async {
+      // شاشة طويلة ليظهر كل الحقول دون تمرير.
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final server = await _openWizard(tester);
+      await _tap(tester, 'مزاد حضوري');
+      await _pick(tester, 'السلالة', 'الوضح');
+      await _pickString(tester, 'الجنس', 'أنثى');
+      await _type(tester, 'العمر · شهر', '٣٦');
+      await _pick(tester, 'المنطقة', 'الرياض');
+      await _pick(tester, 'المدينة', 'الدرعية');
 
-    // نوع المزاد لا يعرض حقل السعر.
-    expect(_field<TextField>('مكان المزاد'), findsOneWidget);
-    expect(find.textContaining('السعر المطلوب'), findsNothing);
+      // نوع المزاد لا يعرض حقل السعر.
+      expect(_field<TextField>('مكان المزاد'), findsOneWidget);
+      expect(find.textContaining('السعر المطلوب'), findsNothing);
 
-    await _tap(tester, _next);
-    expect(find.text('اكتب اسم المكان أو العنوان.'), findsOneWidget);
-    expect(find.text('اختر تاريخًا ووقتًا قادمين.'), findsOneWidget);
-    expect(find.text('حدد موقع المزاد على الخريطة.'), findsOneWidget);
-    expect(server.patches, isEmpty);
+      await _tap(tester, _next);
+      expect(find.text('اكتب اسم المكان أو العنوان.'), findsOneWidget);
+      expect(find.text('اختر تاريخًا ووقتًا قادمين.'), findsOneWidget);
+      expect(find.text('حدد موقع المزاد على الخريطة.'), findsOneWidget);
+      expect(server.patches, isEmpty);
 
-    await _type(tester, 'مكان المزاد', 'سوق الإبل');
-    // منتقيا التاريخ والوقت (حواران من Material) لا يُختبران هنا؛ نضبط الموعد
-    // بما يضبطانه: لحظة UTC محسوبة من تاريخ ووقت بتوقيت السعودية.
-    ProviderScope.containerOf(tester.element(find.byType(Scaffold).last))
-        .read(postControllerProvider.notifier)
-      ..set(
-        'auction_starts_at',
-        DraftValidation.auctionMoment(DateTime(2099, 1, 5), 18, 30),
-      )
-      ..setAll({'auction_lat': 24.713552, 'auction_lng': 46.675297});
-    await tester.pumpAndSettle();
-    expect(find.text('5/1/2099'), findsOneWidget);
-    expect(find.text('6:30 م'), findsOneWidget);
-    expect(find.byKey(const ValueKey('location-preview')), findsOneWidget);
+      await _type(tester, 'مكان المزاد', 'سوق الإبل');
+      // منتقيا التاريخ والوقت (حواران من Material) لا يُختبران هنا؛ نضبط الموعد
+      // بما يضبطانه: لحظة UTC محسوبة من تاريخ ووقت بتوقيت السعودية.
+      ProviderScope.containerOf(
+          tester.element(find.byType(Scaffold).last),
+        ).read(postControllerProvider.notifier)
+        ..set(
+          'auction_starts_at',
+          DraftValidation.auctionMoment(DateTime(2099, 1, 5), 18, 30),
+        )
+        ..setAll({'auction_lat': 24.713552, 'auction_lng': 46.675297});
+      await tester.pumpAndSettle();
+      expect(find.text('5/1/2099'), findsOneWidget);
+      expect(find.text('6:30 م'), findsOneWidget);
+      expect(find.byKey(const ValueKey('location-preview')), findsOneWidget);
 
-    await _tap(tester, _next);
-    expect(server.patches.last, containsPair('auction_venue', 'سوق الإبل'));
-    expect(
-      server.patches.last,
-      containsPair('auction_starts_at', '2099-01-05T15:30:00.000Z'),
-    );
-    expect(find.text('2 / 2'), findsOneWidget);
-  }, skip: !kInPersonAuctionEnabled);
+      await _tap(tester, _next);
+      expect(server.patches.last, containsPair('auction_venue', 'سوق الإبل'));
+      expect(
+        server.patches.last,
+        containsPair('auction_starts_at', '2099-01-05T15:30:00.000Z'),
+      );
+      expect(find.text('2 / 2'), findsOneWidget);
+    },
+    skip: !kInPersonAuctionEnabled,
+  );
 
   testWidgets('«مزاد حضوري» موقوف: لا يظهر خيار نوع العرض', (tester) async {
     await _openWizard(tester);
@@ -560,9 +570,9 @@ void main() {
     });
     await _openWizard(tester);
     expect(tester.takeException(), isNull);
-    ProviderScope.containerOf(tester.element(find.byType(Scaffold).last))
-        .read(postControllerProvider.notifier)
-        .goTo(PostStep.finish);
+    ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).last),
+    ).read(postControllerProvider.notifier).goTo(PostStep.finish);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

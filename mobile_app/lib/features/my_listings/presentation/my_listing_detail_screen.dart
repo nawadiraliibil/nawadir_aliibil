@@ -12,6 +12,7 @@ import '../../../core/widgets/app_note.dart';
 import '../../../core/widgets/app_snack.dart';
 import '../../listing/data/listing_repository.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../payments/presentation/listing_payment_card.dart';
 import '../application/my_listings_providers.dart';
 import '../data/my_listing.dart';
 import 'my_listings_screen.dart';
@@ -147,6 +148,9 @@ class _Body extends ConsumerWidget {
             child: AppNote(reason, kind: AppNoteKind.error),
           ),
         ..._info(status, bumpLater ? bump : null),
+        // الاشتراك الشهري (TEAM-DEC-019): تظهر فقط حين يفعّل الدفع في المنصة.
+        if (status == 'DRAFT' || status == 'PUBLISHED' || status == 'ARCHIVED')
+          ListingPaymentCard(listingId: listing.listingId),
         ..._actions(context, ref, bumpLater ? bump : null),
       ],
     );

@@ -232,6 +232,15 @@
         "rating_id": "معرف التقييم القائم"
       },
       "message_key": "error.rating_exists"
+    },
+    "PAYMENT_REQUIRED": {
+      "meaning": "نشر المسودة يتطلب اشتراكًا ساريًا مدفوعًا (الدفع مفعل)؛ يسدد المالك ثم يعيد النشر",
+      "details": {
+        "listing_id": "معرف الإعلان",
+        "amount_halalas": "المبلغ المطلوب بالهللات (2300 = 23 ريالًا)",
+        "currency": "SAR"
+      },
+      "message_key": "error.payment_required"
     }
   },
   "media_failure_reasons": {

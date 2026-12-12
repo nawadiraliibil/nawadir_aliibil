@@ -57,7 +57,10 @@ Future<FakeListingServer> _openFinish(
     photos: FakePhotoSource(
       gallery: [
         for (var i = 1; i <= 3; i++)
-          PickedImage(name: '$i.jpg', bytes: jpegBytes(seed: i)),
+          PickedImage(
+            name: '$i.jpg',
+            bytes: jpegBytes(seed: i),
+          ),
       ],
     ),
   );
@@ -128,7 +131,10 @@ void main() {
     );
     await _tapText(tester, _declare);
     await _tapText(tester, 'نشر الإعلان');
-    expect(find.text('أدخل رقم اتصال أو رقم واتساب على الأقل.'), findsOneWidget);
+    expect(
+      find.text('أدخل رقم اتصال أو رقم واتساب على الأقل.'),
+      findsOneWidget,
+    );
     expect(server.submitRequestIds, isEmpty);
   });
 

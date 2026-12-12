@@ -2,6 +2,18 @@
 
 سجل إضافة فقط. الأحدث في الأعلى. كل قيد يذكر المهمة والترحيلات المرتبطة.
 
+## 1.7.0 — 2026-12-07
+
+الدفع عبر ميسر (TEAM-DEC-019؛ INT-012؛ MOBILE-PAY-20261207). **إضافي غير كاسر ما دام الإنفاذ مغلقًا (الافتراضي).** الترحيل `20261207100000_listing_payments` **لم يطبق بعد على أي بيئة**؛ لم يشغل محليًا لعدم توفر Docker في بيئة الكتابة.
+
+- الجداول `payment_settings` (صف واحد: `enforce_payment` مغلق افتراضيًا، `amount_halalas` = 2300، `period_days` = 30) و`listing_payments` و`listing_subscriptions`، بلا وصول مباشر لأي دور عميل.
+- رمز الخطأ الجديد `PAYMENT_REQUIRED` (تفاصيل: `listing_id` و`amount_halalas` و`currency`). **يرفعه `submit_listing` فقط حين يفعّل الإنفاذ** وللنشر من `DRAFT` بلا اشتراك ساري؛ تعديل المنشور لا يتطلب دفعًا. لا يصل العميل ما دام الإنفاذ مغلقًا، فلا كسر للإصدارات الحالية؛ لكن الإصدار القديم من التطبيق سيعرض له رسالة عامة بعد التفعيل، فيُفعّل الإنفاذ بعد نشر إصدار الجوال الجديد.
+- دالة المالك `get_listing_payment_status(p_listing_id)` (مخطط `listing-payment-status`).
+- دوال service_role فقط: `begin_listing_payment` و`attach_payment_invoice` و`list_pending_payments` و`complete_listing_payment` و`expire_unpaid_listings`.
+- دوال Edge: `create-payment` و`confirm-payment` (بجلسة المستخدم) و`moyasar-webhook` (`verify_jwt = false`؛ يحميه `secret_token` وإعادة جلب الفاتورة من ميسر).
+- `rpc.yaml` عدلت **يدويًا** (6 دوال و`submit_listing` و`version`) لتعذر تشغيل `build_rpc.mjs`؛ يجب تشغيله على قاعدة محلية للتأكد من التطابق قبل اعتماد 1.7.0. كذلك `error.schema.json` (أضيف `PAYMENT_REQUIRED`) و`listing-payment-status.schema.json`.
+- لا مثال في `fixtures/` لـ`get_listing_payment_status` بعد (تسجل الأمثلة من رد الخادم الفعلي).
+
 ## 1.6.0 — 2026-11-26
 
 الدعايات التجارية (TEAM-DEC-017؛ INT-010؛ MOBILE-PROMO-20261126). **إضافي غير كاسر.** الترحيل `20261126110000_promotions` منشور على مشروع التطوير (عبر MCP؛ أعيد رقم إصداره في سجل الترحيلات من 20261126090858 ليأتي بعد `profile_avatar`).

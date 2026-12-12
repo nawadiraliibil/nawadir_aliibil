@@ -99,10 +99,7 @@ class ListingCardTile extends ConsumerWidget {
           const PositionedDirectional(
             top: 10,
             start: 10,
-            child: AppBadge(
-              label: 'مزاد حضوري',
-              kind: AppBadgeKind.auction,
-            ),
+            child: AppBadge(label: 'مزاد حضوري', kind: AppBadgeKind.auction),
           ),
         if (showFavorite)
           PositionedDirectional(

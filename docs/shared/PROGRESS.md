@@ -1402,3 +1402,13 @@
 - حُذف التعليق الظاهر «صور توضيحية من تصميم التطبيق، والإعلانات فيها أمثلة.» وقاعدة تنسيقه.
 - بقي وصف الصورة لقارئ الشاشة («صورة توضيحية لواجهتين من التطبيق…»). حُدّث README، و`?v=20261202d`.
 - الفحص المحلي (1440 و390): لا أخطاء ولا تمدد أفقي، وتوازن القسم سليم دون التعليق.
+
+## MOBILE-PAY-20261207 — الدفع الشهري لكل إعلان عبر ميسر (23 ريالًا)
+
+- التاريخ: 2026-12-07 — Asia/Riyadh؛ MOBILE / Claude Code. النطاق: `mobile_app/` و`supabase/` و`contracts/` و`docs/shared/` (إسناد صريح من المستخدم). لم يعدل `web_platform/`. القرار: TEAM-DEC-019؛ التكامل: INT-012.
+- **الحالة: الشيفرة مكتوبة، ولم تنشر ولم تجرب على ميسر ولا على قاعدة بيانات.** الإنفاذ مغلق افتراضيًا.
+- الملفات: الترحيل `supabase/migrations/20261207100000_listing_payments.sql` (و`submit_listing` يرفع `PAYMENT_REQUIRED` عند الإنفاذ)؛ دوال Edge `create-payment` و`confirm-payment` و`moyasar-webhook` و`_shared/` (عميل ميسر، التسوية، الردود)؛ `config.toml` (verify_jwt=false للويبهوك)؛ العقد 1.7.0 (`errors.json`، `rpc.yaml`، `error.schema.json`، `listing-payment-status.schema.json`، `build_rpc.mjs`، `build_schemas.mjs`، `CHANGELOG.md`، `VERSION`)؛ الجوال `features/payments/` وبطاقة الدفع في `my_listing_detail_screen.dart` وتوجيه `finish_step.dart` ورسالة الخطأ وتنسيق الهللات؛ اختبارات `28_listing_payments.test.sql` و`_shared/payments.test.ts` و`test/features/payments/payments_test.dart` وتحديث `99_api_surface`.
+- الفحوص المنفذة فعليًا: `flutter analyze` دون ملاحظات؛ اختبارات الدفع والعقد في الجوال 16 ناجحة؛ اختبارات `test/features/my_listings` و`listing` و`core` ناجحة عدا اختبار `post_wizard_test` («الرجوع من الصفحة الثانية…») فشل مرة ضمن التشغيل المجمع ونجح منفردًا (يبدو غير مستقر تحت الحمل، لا صلة له بالدفع، ولم أتحقق منه على الشيفرة قبل تعديلي).
+- **لم ينفذ (لا يعد مكتملًا):** تشغيل `28_listing_payments` و`99_api_surface` (لا Docker ولا Supabase CLI في الجهاز)، تشغيل `payments.test.ts` (لا Node ولا Deno)، تشغيل `build_rpc.mjs` (rpc.yaml عدل يدويًا ويحتاج تأكيدًا)، نشر الترحيل والدوال، تجربة فعلية مع ميسر (شكل حمولة الويبهوك وحقول الفاتورة كتبت من توثيق ميسر المعروف لي ولم تتحقق منها على حساب حقيقي)، جدولة الانتهاء، اختبار انتهاء الاشتراك بإعلان منشور في pgTAP.
+- ملاحظة: `dart format` أعاد تنسيق ثلاثة ملفات خارج المهمة (`listing_card_tile.dart` و`post_wizard_test.dart` و`submit_flow_test.dart`)؛ تغييرات تنسيق فقط، ولم يسمح بالتراجع عنها آليًا.
+- الخطوة التالية: خطوات المالك في INT-012، ثم تشغيل فحوص الخلفية محليًا، ثم تجربة بمفاتيح الاختبار، ثم تشغيل الإنفاذ بعد نشر الجوال.

@@ -41,6 +41,7 @@ enum AppErrorCode {
   followLimitReached('FOLLOW_LIMIT_REACHED'),
   ratingNotEligible('RATING_NOT_ELIGIBLE'),
   ratingExists('RATING_EXISTS'),
+  paymentRequired('PAYMENT_REQUIRED'),
 
   /// لا اتصال بالشبكة أو انتهت المهلة. يخص العميل فقط.
   network('NETWORK'),
