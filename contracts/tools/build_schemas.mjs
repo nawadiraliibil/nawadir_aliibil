@@ -21,6 +21,11 @@ const object = (properties, optional = []) => ({
   properties,
 });
 const positive = { type: "integer", minimum: 1 };
+const halalas = { type: "integer", minimum: 0, description: "بالهللات (100 = ريال)" };
+const count = { type: "integer", minimum: 0 };
+// إحداثيات مركز المدينة التقريبية داخل نطاق المملكة (1.8.0، INT-011).
+const lat = nullable({ type: "number", minimum: 16, maximum: 33 });
+const lng = nullable({ type: "number", minimum: 34, maximum: 56 });
 
 const schemas = {
   // رد PostgREST عند خطأ دالة: الرمز في message والتفاصيل نص JSON في details.
@@ -60,7 +65,8 @@ const schemas = {
       }),
       lookups: object({
         regions: { type: "array", items: object({ id: int, name_ar: str }) },
-        cities: { type: "array", items: object({ id: int, region_id: int, name_ar: str }) },
+        // lat وlng منذ 1.8.0: null لمدينة بلا إحداثيات، وغائبان في الخوادم الأقدم.
+        cities: { type: "array", items: object({ id: int, region_id: int, name_ar: str, lat, lng }, ["lat", "lng"]) },
         breeds: { type: "array", items: object({ id: int, name_ar: str, requires_note: bool }) },
       }),
     }),
@@ -374,6 +380,67 @@ const schemas = {
     ...object({
       listing_id: uuid, enforced: bool, amount_halalas: int, currency: { const: "SAR" },
       period_days: int, paid_until: nullable(time), active: bool, can_pay: bool,
+    }),
+  },
+
+  // إدارة الدفع (TEAM-DEC-019، 1.8.0، ADMIN-SYNC-20261214)
+  "payment-settings": {
+    title: "رد admin_get_payment_settings وadmin_update_payment_settings",
+    ...object({
+      enforce_payment: bool,
+      amount_halalas: { type: "integer", minimum: 100, maximum: 1000000 },
+      currency: { const: "SAR" },
+      period_days: { type: "integer", minimum: 1, maximum: 366 },
+      updated_at: time,
+    }),
+  },
+
+  "payment-admin": {
+    title: "عنصر في رد admin_list_payments",
+    description: "دفعة اشتراك واحدة. لا بيانات بطاقات؛ مراجع ميسر للمطابقة فقط.",
+    ...object({
+      id: uuid, status: { enum: ["INITIATED", "PAID"] }, amount_halalas: halalas, currency: { const: "SAR" },
+      period_days: positive, created_at: time, paid_at: nullable(time),
+      moyasar_invoice_id: nullable(str), moyasar_payment_id: nullable(str),
+      listing_id: uuid, public_ref: nullable(str), listing_status: en("listing_status"), listing_deleted: bool,
+      title: nullable(str), owner_id: uuid, owner_display_name: nullable(str),
+    }),
+  },
+
+  "payment-stats": {
+    title: "رد admin_payment_stats",
+    description: "الشهر بتوقيت الرياض. المبالغ بالهللات.",
+    ...object({
+      as_of: time,
+      month_start: time,
+      settings: { $ref: "payment-settings.schema.json" },
+      revenue: object({
+        month_halalas: halalas, month_count: count, last_30d_halalas: halalas,
+        total_halalas: halalas, total_count: count,
+      }),
+      monthly: {
+        type: "array", minItems: 6, maxItems: 6,
+        items: object({ month: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}$" }, amount_halalas: halalas, count }),
+      },
+      subscriptions: object({ active: count, expiring_7d: count, overdue_published: count, auto_expired: count }),
+      published_without_subscription: count,
+      initiated_24h: count,
+    }),
+  },
+
+  "listing-subscription-admin": {
+    title: "رد admin_get_listing_subscription",
+    description: "payments لمن يملك payments.read، وإلا null.",
+    ...object({
+      listing_id: uuid, enforced: bool, paid_until: nullable(time), active: bool, auto_expired: bool,
+      updated_at: nullable(time), paid_count: count,
+      payments: nullable({
+        type: "array", maxItems: 20,
+        items: object({
+          id: uuid, status: { enum: ["INITIATED", "PAID"] }, amount_halalas: halalas, currency: { const: "SAR" },
+          period_days: positive, created_at: time, paid_at: nullable(time),
+        }),
+      }),
     }),
   },
 

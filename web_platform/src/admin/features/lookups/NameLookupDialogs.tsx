@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CheckboxField, SelectField, TextField } from '@admin/ui'
 import { lookupKeys, upsertBreed, upsertCity, upsertRegion } from './api'
-import { cleanName, parseSortOrder, validateName } from './errors'
+import { LAT_RANGE, LNG_RANGE, cleanName, parseCoordinates, parseSortOrder, splitCoordinatePair, validateName } from './errors'
 import { FormDialog, useFormSubmit } from './FormDialog'
 import type { Breed, City, FieldErrors, Region } from './types'
 
@@ -185,6 +185,8 @@ export function CityDialog({ open, value, onClose, regions, defaultRegionId }: C
   const isNew = value === null
   const st = useNameSortState(open, value?.name_ar ?? '', value?.sort_order)
   const [regionId, setRegionId] = useState('')
+  const [lat, setLat] = useState('')
+  const [lng, setLng] = useState('')
   const submit = useFormSubmit()
   const { reset } = submit
 
@@ -192,22 +194,36 @@ export function CityDialog({ open, value, onClose, regions, defaultRegionId }: C
     if (open) {
       const initial = value?.region_id ?? defaultRegionId
       setRegionId(initial === null ? '' : String(initial))
+      setLat(value?.lat == null ? '' : String(value.lat))
+      setLng(value?.lng == null ? '' : String(value.lng))
       reset()
     }
   }, [open, value, defaultRegionId, reset])
 
-  const local = localErrors(st.nameAr, st.sortOrder)
+  const coords = parseCoordinates(lat, lng)
+  const local = { ...localErrors(st.nameAr, st.sortOrder), ...coords.errors }
   if (regionId === '') local.region_id = 'اختر المنطقة.'
   const errors: FieldErrors = { ...submit.serverErrors, ...(st.touched ? local : {}) }
   const selectedRegion = regions.find((r) => String(r.id) === regionId)
   const moved = !isNew && regionId !== '' && Number(regionId) !== value.region_id
+  const hadCoords = !isNew && value.lat != null && value.lng != null
+  const hasCoords = coords.value !== null
 
   function onSubmit() {
     st.setTouched(true)
     if (Object.keys(local).length > 0) return
     const rid = Number(regionId)
+    // فارغان: لا تُرسل (يبقى الخادم على حاله)، إلا إن كانت للمدينة إحداثيات فمسحها المستخدم فتزال.
+    const coordinates = coords.value ?? (hadCoords ? null : undefined)
     void submit.run({
-      action: () => upsertCity({ id: value?.id ?? null, region_id: rid, name_ar: cleanName(st.nameAr), sort_order: parseSortOrder(st.sortOrder).value }),
+      action: () =>
+        upsertCity({
+          id: value?.id ?? null,
+          region_id: rid,
+          name_ar: cleanName(st.nameAr),
+          sort_order: parseSortOrder(st.sortOrder).value,
+          ...(coordinates === undefined ? {} : { coordinates }),
+        }),
       invalidate: [lookupKeys.citiesAll()],
       duplicateMessage: 'الاسم مكرر في هذه المنطقة',
       success: isNew ? 'تمت إضافة المدينة.' : 'تم حفظ المدينة.',
@@ -215,15 +231,34 @@ export function CityDialog({ open, value, onClose, regions, defaultRegionId }: C
     })
   }
 
+  /** لصق «العرض، الطول» معًا في أي من الحقلين يوزعهما على الحقلين. */
+  function onCoordinateChange(field: 'lat' | 'lng', text: string) {
+    const pair = splitCoordinatePair(text)
+    if (pair) {
+      setLat(pair.lat)
+      setLng(pair.lng)
+    } else if (field === 'lat') setLat(text)
+    else setLng(text)
+    submit.clearField('lat')
+    submit.clearField('lng')
+  }
+
   let regionHint: string | undefined
   if (selectedRegion && !selectedRegion.is_active) regionHint = 'المنطقة المختارة معطلة؛ لا تظهر مدنها في الاختيارات الجديدة حتى تفعل.'
-  else if (moved) regionHint = 'نقل مدينة مستخدمة في إعلانات إلى منطقة أخرى يرفضه الخادم، والنقل يوقف اختيارها التلقائي في التطبيق.'
+  else if (moved) regionHint = 'نقل مدينة مستخدمة في إعلانات إلى منطقة أخرى يرفضه الخادم.'
 
-  // التطبيق يطابق المدينة باسمها داخل منطقتها لاختيارها من موقع الجهاز (MOBILE-POST-AUTOPLACE-20261130).
+  // التطبيق يختار المدينة الأقرب إلى موقع الجهاز بإحداثياتها من الخادم، وإلا بمطابقة اسمها داخل منطقتها
+  // في جدوله الاحتياطي (MOBILE-SYNC-20261212، INT-011).
   const renamed = !isNew && cleanName(st.nameAr) !== '' && cleanName(st.nameAr) !== value.name_ar
   let nameHint = `حتى ${NAME_MAX} حرفًا، ولا يتكرر في المنطقة نفسها.`
-  if (isNew) nameHint += ' المدينة الجديدة تظهر للاختيار اليدوي في التطبيق، ولا يختارها تلقائيًا من موقع الجهاز بعد.'
-  else if (renamed) nameHint += ' تغيير الاسم يوقف اختيار هذه المدينة تلقائيًا من موقع الجهاز في التطبيق حتى يحدّث مطور الجوال جدوله.'
+  if (renamed && !hasCoords) nameHint += ' تغيير الاسم يوقف اختيار هذه المدينة تلقائيًا من موقع الجهاز ما لم تضف إحداثياتها.'
+
+  let coordsHint = `اختياريان ويُدخلان معًا: العرض ${LAT_RANGE[0]}–${LAT_RANGE[1]} والطول ${LNG_RANGE[0]}–${LNG_RANGE[1]}. يمكن لصق «العرض، الطول» من الخرائط في أي حقل.`
+  if (!hasCoords) {
+    coordsHint += isNew
+      ? ' بلا إحداثيات تظهر المدينة الجديدة للاختيار اليدوي فقط، ولا يختارها التطبيق تلقائيًا من موقع الجهاز.'
+      : ' بلا إحداثيات لا يختارها التطبيق تلقائيًا إلا إن طابق اسمها جدوله الاحتياطي.'
+  }
 
   return (
     <FormDialog open={open} title={isNew ? 'إضافة مدينة' : `تعديل المدينة «${value.name_ar}»`} submitLabel={isNew ? 'إضافة' : 'حفظ'} busy={submit.busy} error={submit.error} onClose={onClose} onSubmit={onSubmit}>
@@ -270,6 +305,30 @@ export function CityDialog({ open, value, onClose, regions, defaultRegionId }: C
         error={errors.sort_order}
         hint={isNew ? 'اختياري. اتركه فارغًا لإضافة المدينة في آخر مدن المنطقة.' : sortHint(false)}
       />
+      <fieldset className="field coords-fieldset">
+        <legend>إحداثيات مركز المدينة</legend>
+        <div className="row coords-row">
+          <TextField
+            label="خط العرض"
+            inputMode="decimal"
+            dir="ltr"
+            placeholder="24.7136"
+            value={lat}
+            onChange={(e) => onCoordinateChange('lat', e.target.value)}
+            error={errors.lat}
+          />
+          <TextField
+            label="خط الطول"
+            inputMode="decimal"
+            dir="ltr"
+            placeholder="46.6753"
+            value={lng}
+            onChange={(e) => onCoordinateChange('lng', e.target.value)}
+            error={errors.lng}
+          />
+        </div>
+        <p className="field-hint">{coordsHint}</p>
+      </fieldset>
     </FormDialog>
   )
 }

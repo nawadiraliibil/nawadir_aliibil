@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/payment-stats.schema.json",
+  "title": "رد admin_payment_stats",
+  "description": "الشهر بتوقيت الرياض. المبالغ بالهللات.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "as_of",
+    "month_start",
+    "settings",
+    "revenue",
+    "monthly",
+    "subscriptions",
+    "published_without_subscription",
+    "initiated_24h"
+  ],
+  "properties": {
+    "as_of": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "month_start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "settings": {
+      "$ref": "payment-settings.schema.json"
+    },
+    "revenue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "month_halalas",
+        "month_count",
+        "last_30d_halalas",
+        "total_halalas",
+        "total_count"
+      ],
+      "properties": {
+        "month_halalas": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "بالهللات (100 = ريال)"
+        },
+        "month_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_30d_halalas": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "بالهللات (100 = ريال)"
+        },
+        "total_halalas": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "بالهللات (100 = ريال)"
+        },
+        "total_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "monthly": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "month",
+          "amount_halalas",
+          "count"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$"
+          },
+          "amount_halalas": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "بالهللات (100 = ريال)"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "subscriptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "active",
+        "expiring_7d",
+        "overdue_published",
+        "auto_expired"
+      ],
+      "properties": {
+        "active": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expiring_7d": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "overdue_published": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "auto_expired": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "published_without_subscription": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "initiated_24h": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

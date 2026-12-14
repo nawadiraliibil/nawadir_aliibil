@@ -49,6 +49,8 @@ select bag_eq(
            ('admin_hide_rating'), ('admin_unhide_rating'), ('admin_decide_rating_appeal'),
            ('admin_stats'),
            ('get_listing_payment_status'),
+           ('admin_get_payment_settings'), ('admin_update_payment_settings'), ('admin_list_payments'),
+           ('admin_payment_stats'), ('admin_get_listing_subscription'),
            ('list_active_promotions'), ('record_promotion_event'),
            ('admin_list_promotions'), ('admin_get_promotion'), ('admin_save_promotion'),
            ('admin_set_promotion_status'), ('admin_get_promotion_settings'), ('admin_update_promotion_settings')$$,

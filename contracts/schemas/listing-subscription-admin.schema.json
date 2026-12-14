@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/listing-subscription-admin.schema.json",
+  "title": "رد admin_get_listing_subscription",
+  "description": "payments لمن يملك payments.read، وإلا null.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "listing_id",
+    "enforced",
+    "paid_until",
+    "active",
+    "auto_expired",
+    "updated_at",
+    "paid_count",
+    "payments"
+  ],
+  "properties": {
+    "listing_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "enforced": {
+      "type": "boolean"
+    },
+    "paid_until": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "active": {
+      "type": "boolean"
+    },
+    "auto_expired": {
+      "type": "boolean"
+    },
+    "updated_at": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "paid_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "payments": {
+      "anyOf": [
+        {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "status",
+              "amount_halalas",
+              "currency",
+              "period_days",
+              "created_at",
+              "paid_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "enum": [
+                  "INITIATED",
+                  "PAID"
+                ]
+              },
+              "amount_halalas": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "بالهللات (100 = ريال)"
+              },
+              "currency": {
+                "const": "SAR"
+              },
+              "period_days": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "paid_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

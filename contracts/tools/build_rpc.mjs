@@ -7,6 +7,11 @@
 //
 // المتطلبات: `supabase start` بعد `supabase db reset`، وDocker في PATH.
 // التشغيل من جذر المستودع: node contracts/tools/build_rpc.mjs
+//
+// بلا Docker: نفّذ الاستعلام SQL أدناه على مشروع مطابق للترحيلات (أداة SQL في لوحة Supabase
+// أو MCP)، واحفظ مصفوفة JSON الناتجة في ملف، ثم:
+//   RPC_FUNCTIONS_JSON=<مسار الملف> node contracts/tools/build_rpc.mjs
+// (ADMIN-SYNC-20261214). الفحوص نفسها تجري على محتوى الملف.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -356,6 +361,7 @@ const META = {
   admin_upsert_city: {
     access: "staff:lookups.manage", errors: [...COMMON_STAFF, "VALIDATION_FAILED", "NOT_FOUND", "INVALID_STATE"],
     req: "AD-FR-037", since: "0.1.0",
+    note: "1.8.0 (INT-011): p_lat وp_lng اختياريان معًا داخل نطاق المملكة (العرض 16..33، الطول 34..56)، وإلا VALIDATION_FAILED بالحقلين lat وlng. إغفالهما عند التعديل يبقي الإحداثيات (الاستدعاء بالوسائط الأربعة القديمة يعمل كما كان)، وp_clear_coordinates = true يزيلها ولا يجتمع معهما. الرد صف المدينة بما فيه lat وlng.",
   },
   admin_upsert_breed: {
     access: "staff:lookups.manage", errors: [...COMMON_STAFF, "VALIDATION_FAILED", "NOT_FOUND"],
@@ -418,6 +424,28 @@ const META = {
     access: "staff:promotions.manage", errors: [...COMMON_STAFF, "VALIDATION_FAILED"], req: "TEAM-DEC-017", since: "1.6.0",
     note: "p_feed_interval 4..30. يسري فورًا (لا إصدارات كإعدادات المنصة).",
   },
+  // إدارة الدفع (TEAM-DEC-019، INT-012، ADMIN-SYNC-20261214)
+  admin_get_payment_settings: {
+    access: "staff:payments.read|settings.manage", errors: COMMON_STAFF, req: "TEAM-DEC-019", since: "1.8.0",
+    note: "الرد وفق schemas/payment-settings: enforce_payment وamount_halalas وcurrency (SAR) وperiod_days وupdated_at.",
+  },
+  admin_update_payment_settings: {
+    access: "staff:settings.manage", errors: [...COMMON_STAFF, "VALIDATION_FAILED"], req: "TEAM-DEC-019", since: "1.8.0",
+    note: "يسري فورًا (لا إصدارات). p_amount_halalas 100..1000000، p_period_days 1..366، p_note حتى 500 حرف داخلية في سجل الإجراءات (payment.settings_updated بالقيم السابقة والجديدة). VALIDATION_FAILED بالحقول المرفوضة كلها. المبلغ والمدة الجديدان للدفعات الجديدة فقط. الرد schemas/payment-settings.",
+  },
+  admin_list_payments: {
+    access: "staff:payments.read", errors: [...COMMON_STAFF, "VALIDATION_FAILED"], req: "TEAM-DEC-019", since: "1.8.0",
+    note: "مصفوفة schemas/payment-admin، الأحدث إنشاءً أولًا. p_status: INITIATED | PAID أو فارغ؛ p_query (حتى 100): تطابق تام لمرجع الإعلان العام أو معرفه أو معرف الدفعة أو مرجع ميسر (الفاتورة أو الدفعة، دون حساسية حالة)، أو جزء من العنوان أو اسم المعلن؛ p_limit 1..200؛ الصفحة التالية بتمرير created_at وid لآخر عنصر معًا. لا بيانات بطاقات ولا رابط الفاتورة.",
+  },
+  admin_payment_stats: {
+    access: "staff:payments.read", errors: COMMON_STAFF, req: "TEAM-DEC-019", since: "1.8.0",
+    note: "الرد وفق schemas/payment-stats: الإعدادات، والإيراد (الشهر الجاري بتوقيت الرياض، آخر 30 يومًا، الإجمالي)، وآخر ستة أشهر (YYYY-MM، الأقدم أولًا)، والاشتراكات (السارية، المنتهية خلال 7 أيام، المنشورة المتأخرة التي لم تؤرشف بعد، المؤرشفة بالانتهاء)، والمنشور بلا اشتراك قط، والدفعات غير المكتملة خلال 24 ساعة. المبالغ بالهللات.",
+  },
+  admin_get_listing_subscription: {
+    access: "staff:payments.read|listings.review|listings.hide", errors: [...COMMON_STAFF, "NOT_FOUND"],
+    req: "TEAM-DEC-019", since: "1.8.0",
+    note: "الرد وفق schemas/listing-subscription-admin: enforced وpaid_until وactive وauto_expired وpaid_count، وpayments (آخر 20) لمن يملك payments.read وإلا null.",
+  },
 };
 
 const SQL = `
@@ -435,11 +463,13 @@ select coalesce(json_agg(f order by f.name), '[]'::json) from (
 ) f`;
 
 const functions = JSON.parse(
-  execFileSync(
-    "docker",
-    ["exec", "-i", "supabase_db_nawadir_aliibil", "psql", "-U", "postgres", "-At", "-c", SQL],
-    { encoding: "utf8" },
-  ),
+  process.env.RPC_FUNCTIONS_JSON
+    ? readFileSync(process.env.RPC_FUNCTIONS_JSON, "utf8")
+    : execFileSync(
+        "docker",
+        ["exec", "-i", "supabase_db_nawadir_aliibil", "psql", "-U", "postgres", "-At", "-c", SQL],
+        { encoding: "utf8" },
+      ),
 );
 
 const known = new Set(Object.keys(JSON.parse(readFileSync("contracts/api/errors.json", "utf8")).errors));

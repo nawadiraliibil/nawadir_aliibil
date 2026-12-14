@@ -14,6 +14,7 @@
     "staff.manage",
     "audit.read",
     "stats.read",
-    "promotions.manage"
+    "promotions.manage",
+    "payments.read"
   ]
 }

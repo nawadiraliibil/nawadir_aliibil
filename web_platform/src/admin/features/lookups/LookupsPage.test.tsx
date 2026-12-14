@@ -18,12 +18,13 @@ const REGIONS: Row[] = [
   { id: 2, name_ar: 'مكة المكرمة', sort_order: 20, is_active: true, created_at: T, updated_at: T },
   { id: 13, name_ar: 'الجوف', sort_order: 130, is_active: false, created_at: T, updated_at: T },
 ]
+// الإحداثيات منذ العقد 1.8.0 (INT-011): جدة والخرج بلا إحداثيات.
 const CITIES: Row[] = [
-  { id: 1, region_id: 1, name_ar: 'الرياض', sort_order: 10, is_active: true, created_at: T, updated_at: T },
-  { id: 2, region_id: 1, name_ar: 'الدرعية', sort_order: 20, is_active: true, created_at: T, updated_at: T },
-  { id: 3, region_id: 1, name_ar: 'الخرج', sort_order: 30, is_active: false, created_at: T, updated_at: T },
-  { id: 24, region_id: 2, name_ar: 'مكة المكرمة', sort_order: 10, is_active: true, created_at: T, updated_at: T },
-  { id: 25, region_id: 2, name_ar: 'جدة', sort_order: 20, is_active: true, created_at: T, updated_at: T },
+  { id: 1, region_id: 1, name_ar: 'الرياض', lat: 24.7136, lng: 46.6753, sort_order: 10, is_active: true, created_at: T, updated_at: T },
+  { id: 2, region_id: 1, name_ar: 'الدرعية', lat: 24.734, lng: 46.575, sort_order: 20, is_active: true, created_at: T, updated_at: T },
+  { id: 3, region_id: 1, name_ar: 'الخرج', lat: null, lng: null, sort_order: 30, is_active: false, created_at: T, updated_at: T },
+  { id: 24, region_id: 2, name_ar: 'مكة المكرمة', lat: 21.3891, lng: 39.8579, sort_order: 10, is_active: true, created_at: T, updated_at: T },
+  { id: 25, region_id: 2, name_ar: 'جدة', lat: null, lng: null, sort_order: 20, is_active: true, created_at: T, updated_at: T },
 ]
 const REASONS: Row[] = [
   { code: 'MISSING_INFO', label_ar: 'بيانات ناقصة أو غير واضحة', applies_to: ['LISTING_REJECT'], requires_note: false, sort_order: 10, is_active: true, created_at: T, updated_at: T },
@@ -43,7 +44,7 @@ function setup(route = '/admin/lookups', whoami?: Whoami | null) {
     rpc: {
       admin_upsert_breed: (a) => ({ id: a.p_id ?? 99, name_ar: a.p_name_ar, requires_note: a.p_requires_note, sort_order: a.p_sort_order ?? 140, is_active: true }),
       admin_upsert_region: (a) => ({ id: a.p_id ?? 14, name_ar: a.p_name_ar, sort_order: 140, is_active: true }),
-      admin_upsert_city: (a) => ({ id: a.p_id ?? 200, region_id: a.p_region_id, name_ar: a.p_name_ar, sort_order: 40, is_active: true }),
+      admin_upsert_city: (a) => ({ id: a.p_id ?? 200, region_id: a.p_region_id, name_ar: a.p_name_ar, lat: a.p_lat ?? null, lng: a.p_lng ?? null, sort_order: 40, is_active: true }),
       admin_upsert_moderation_reason: (a) => ({ code: a.p_code, label_ar: a.p_label_ar, applies_to: a.p_applies_to, requires_note: a.p_requires_note, sort_order: 1010, is_active: true }),
       admin_set_lookup_active: (a) => ({ id: a.p_id, is_active: a.p_is_active }),
       admin_reorder_lookup: (a) => ({ kind: a.p_kind, updated: (a.p_ids as string[]).length }),
@@ -304,29 +305,107 @@ describe('LookupsPage — المدن', () => {
     expect(await within(dialog).findByText('الاسم مكرر في هذه المنطقة')).toBeInTheDocument()
   })
 
-  it('explains that the app picks cities by name from the device location', async () => {
+  it('explains that the app picks cities by their coordinates from the device location', async () => {
     setup('/admin/lookups?tab=cities')
     await screen.findByText('الدرعية')
-    expect(screen.getByText(/يختار التطبيق المنطقة والمدينة الأقرب إلى موقع الجهاز/)).toBeInTheDocument()
+    expect(screen.getByText(/يختار التطبيق المنطقة والمدينة الأقرب إلى موقع الجهاز بإحداثيات المدن هنا/)).toBeInTheDocument()
   })
 
-  it('warns that a new city is not auto-selected in the app yet', async () => {
+  it('shows coordinates, marks active cities without them and counts them', async () => {
+    setup('/admin/lookups?tab=cities&region=2')
+    await screen.findByText('جدة')
+    const rows = bodyRows()
+    expect(within(rows[0]!).getByText('21.3891، 39.8579')).toBeInTheDocument()
+    expect(within(rows[1]!).getByText('بلا إحداثيات')).toBeInTheDocument()
+    expect(screen.getByText(/1 من مدن «مكة المكرمة» الفعالة بلا إحداثيات/)).toBeInTheDocument()
+  })
+
+  it('does not count inactive cities without coordinates', async () => {
+    setup('/admin/lookups?tab=cities')
+    await screen.findByText('الخرج')
+    expect(screen.queryByText(/الفعالة بلا إحداثيات/)).not.toBeInTheDocument()
+  })
+
+  it('warns that a new city without coordinates is not auto-selected', async () => {
     setup('/admin/lookups?tab=cities')
     await screen.findByText('الدرعية')
     const dialog = await openDialog('إضافة مدينة')
-    expect(within(dialog).getByText(/المدينة الجديدة تظهر للاختيار اليدوي في التطبيق/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/بلا إحداثيات تظهر المدينة الجديدة للاختيار اليدوي فقط/)).toBeInTheDocument()
   })
 
-  it('warns only when renaming changes the name, ignoring extra spaces', async () => {
-    setup('/admin/lookups?tab=cities')
+  it('adds a city with coordinates pasted as one pair', async () => {
+    const { fake } = setup('/admin/lookups?tab=cities&region=2')
+    await screen.findByText('جدة')
+    const dialog = await openDialog('إضافة مدينة')
+    await userEvent.type(within(dialog).getByLabelText(/اسم المدينة/), 'الطائف')
+    await userEvent.click(within(dialog).getByLabelText('خط العرض'))
+    await userEvent.paste('21.2703، 40.4158')
+    expect(within(dialog).getByLabelText('خط العرض')).toHaveValue('21.2703')
+    expect(within(dialog).getByLabelText('خط الطول')).toHaveValue('40.4158')
+    expect(within(dialog).queryByText(/بلا إحداثيات تظهر المدينة الجديدة/)).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'إضافة' }))
+    await waitFor(() =>
+      expect(fake.rpcCalls('admin_upsert_city')).toEqual([
+        { p_id: null, p_region_id: 2, p_name_ar: 'الطائف', p_sort_order: undefined, p_lat: 21.2703, p_lng: 40.4158 },
+      ]),
+    )
+  })
+
+  it('validates coordinates locally: both together and inside the kingdom', async () => {
+    const { fake } = setup('/admin/lookups?tab=cities&region=2')
+    await screen.findByText('جدة')
+    const dialog = await openDialog('إضافة مدينة')
+    await userEvent.type(within(dialog).getByLabelText(/اسم المدينة/), 'الطائف')
+    await userEvent.type(within(dialog).getByLabelText('خط العرض'), '40')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'إضافة' }))
+    expect(within(dialog).getByText('خط العرض رقم بين 16 و33 (مثل 24.7136).')).toBeInTheDocument()
+    expect(within(dialog).getByText('أدخل خطي العرض والطول معًا، أو اتركهما فارغين.')).toBeInTheDocument()
+    expect(fake.rpcCalls('admin_upsert_city')).toEqual([])
+  })
+
+  it('clears coordinates when both fields are emptied', async () => {
+    const { fake } = setup('/admin/lookups?tab=cities')
     const dialog = await openDialog('تعديل «الدرعية»')
-    const name = within(dialog).getByLabelText(/اسم المدينة/)
+    expect(within(dialog).getByLabelText('خط العرض')).toHaveValue('24.734')
+    await userEvent.clear(within(dialog).getByLabelText('خط العرض'))
+    await userEvent.clear(within(dialog).getByLabelText('خط الطول'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+    await waitFor(() =>
+      expect(fake.rpcCalls('admin_upsert_city')).toEqual([
+        { p_id: 2, p_region_id: 1, p_name_ar: 'الدرعية', p_sort_order: 20, p_clear_coordinates: true },
+      ]),
+    )
+  })
+
+  it('keeps coordinates untouched for a city without them', async () => {
+    const { fake } = setup('/admin/lookups?tab=cities&region=2')
+    const dialog = await openDialog('تعديل «جدة»')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+    await waitFor(() => expect(fake.rpcCalls('admin_upsert_city')).toEqual([{ p_id: 25, p_region_id: 2, p_name_ar: 'جدة', p_sort_order: 20 }]))
+  })
+
+  it('shows server coordinate errors on the fields', async () => {
+    const { fake } = setup('/admin/lookups?tab=cities')
+    fake.failRpc('admin_upsert_city', 'VALIDATION_FAILED', { fields: ['lat', 'lng'] })
+    const dialog = await openDialog('تعديل «الدرعية»')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+    expect(await within(dialog).findByText('خط الطول رقم بين 34 و56 (مثل 46.6753).')).toBeInTheDocument()
+  })
+
+  it('warns on rename only for a city without coordinates, ignoring extra spaces', async () => {
+    setup('/admin/lookups?tab=cities&region=2')
+    let dialog = await openDialog('تعديل «مكة المكرمة»')
+    await userEvent.type(within(dialog).getByLabelText(/اسم المدينة/), 'ة')
     expect(within(dialog).queryByText(/تغيير الاسم يوقف اختيار هذه المدينة/)).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'إلغاء' }))
+
+    dialog = await openDialog('تعديل «جدة»')
+    const name = within(dialog).getByLabelText(/اسم المدينة/)
     await userEvent.type(name, '  ')
     expect(within(dialog).queryByText(/تغيير الاسم يوقف اختيار هذه المدينة/)).not.toBeInTheDocument()
     await userEvent.clear(name)
-    await userEvent.type(name, 'الدرعيه')
-    expect(within(dialog).getByText(/تغيير الاسم يوقف اختيار هذه المدينة تلقائيًا/)).toBeInTheDocument()
+    await userEvent.type(name, 'جده')
+    expect(within(dialog).getByText(/تغيير الاسم يوقف اختيار هذه المدينة تلقائيًا من موقع الجهاز ما لم تضف إحداثياتها/)).toBeInTheDocument()
   })
 
   it('shows INVALID_STATE in_use when moving a used city and refetches', async () => {
@@ -338,7 +417,7 @@ describe('LookupsPage — المدن', () => {
     const before = fake.calls.filter((c) => c.kind === 'select' && c.name === 'cities').length
     await userEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
     expect(await within(dialog).findByText(/المدينة مستخدمة في إعلانات، فلا يمكن نقلها/)).toBeInTheDocument()
-    expect(fake.rpcCalls('admin_upsert_city')).toEqual([{ p_id: 2, p_region_id: 2, p_name_ar: 'الدرعية', p_sort_order: 20 }])
+    expect(fake.rpcCalls('admin_upsert_city')).toEqual([{ p_id: 2, p_region_id: 2, p_name_ar: 'الدرعية', p_sort_order: 20, p_lat: 24.734, p_lng: 46.575 }])
     await waitFor(() => expect(fake.calls.filter((c) => c.kind === 'select' && c.name === 'cities').length).toBeGreaterThan(before))
   })
 })

@@ -35,6 +35,7 @@ describe('OverviewPage — header and quick links', () => {
       '/admin/listings',
       '/admin/accounts',
       '/admin/promotions',
+      '/admin/payments',
       '/admin/reports',
       '/admin/ratings',
       '/admin/lookups',

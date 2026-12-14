@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/payment-settings.schema.json",
+  "title": "رد admin_get_payment_settings وadmin_update_payment_settings",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "enforce_payment",
+    "amount_halalas",
+    "currency",
+    "period_days",
+    "updated_at"
+  ],
+  "properties": {
+    "enforce_payment": {
+      "type": "boolean"
+    },
+    "amount_halalas": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 1000000
+    },
+    "currency": {
+      "const": "SAR"
+    },
+    "period_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 366
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

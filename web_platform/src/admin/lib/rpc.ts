@@ -7,7 +7,15 @@ type Fns = Database['public']['Functions']
 export type RpcName = keyof Fns
 /** مدخلات الدالة كما في الأنواع المولدة (contracts/generated/database.types.ts). */
 export type RpcArgs<N extends RpcName> = Fns[N]['Args']
-type ArgsTuple<N extends RpcName> = [Fns[N]['Args']] extends [never] ? [] : [args: Fns[N]['Args']]
+/**
+ * الدالة بلا وسائط تولَّد `Args: never` في مولد Supabase CLI و`Record<PropertyKey, never>` في مولد
+ * MCP (المستخدم منذ العقد 1.8.0 لتعذر Docker)؛ كلتاهما تستدعى دون كائن وسائط.
+ */
+type ArgsTuple<N extends RpcName> = [Fns[N]['Args']] extends [never]
+  ? []
+  : Fns[N]['Args'] extends Record<PropertyKey, never>
+    ? []
+    : [args: Fns[N]['Args']]
 
 type RawResult = { data: unknown; error: unknown; status?: number }
 

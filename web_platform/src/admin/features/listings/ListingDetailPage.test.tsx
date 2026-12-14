@@ -5,6 +5,7 @@ import unhiddenFx from '@contracts/fixtures/admin-unhidden-listing.json'
 import { renderAdmin, moderator } from '@admin/test/render'
 import { installFakeSupabase, type RpcHandler } from '@admin/test/fakeSupabase'
 import ListingDetailPage from './ListingDetailPage'
+import type { ListingSubscription } from '@admin/features/payments/types'
 import type { ListingAdmin, ListingReviewPayload, ListingVersion } from './types'
 
 // يفحص بالأنواع أن أمثلة العقد تطابق الواجهات (INT-008 معيار 6).
@@ -51,9 +52,32 @@ function setup(review: ListingReviewPayload | RpcHandler = FIXTURE, extra: Recor
       admin_get_listing_review: typeof review === 'function' ? review : () => review,
       admin_hide_listing: () => ({ ...UNHIDDEN, status: 'HIDDEN' }),
       admin_unhide_listing: () => UNHIDDEN,
+      admin_get_listing_subscription: () => SUBSCRIPTION,
       ...extra,
     },
   })
+}
+
+/** اشتراك ساري بدفعة واحدة (admin_get_listing_subscription، العقد 1.8.0). */
+const SUBSCRIPTION: ListingSubscription = {
+  listing_id: ID,
+  enforced: true,
+  paid_until: '2027-01-10T09:00:00+00:00',
+  active: true,
+  auto_expired: false,
+  updated_at: '2026-12-11T09:00:00+00:00',
+  paid_count: 1,
+  payments: [
+    {
+      id: '0b3c5f1e-4a77-4d8e-9a42-1f6d2c9e7a10',
+      status: 'PAID',
+      amount_halalas: 2300,
+      currency: 'SAR',
+      period_days: 30,
+      created_at: '2026-12-11T08:58:00+00:00',
+      paid_at: '2026-12-11T09:00:00+00:00',
+    },
+  ],
 }
 
 const FORBIDDEN_WORDS = /اعتماد|رفض|قيد المراجعة/
@@ -321,6 +345,37 @@ describe('ListingDetailPage', () => {
     expect(await screen.findByText(/يلزم إكمال التحقق بخطوتين/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'إعادة المحاولة' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'ناقة مجاهيم للبيع' })).toBeInTheDocument()
+  })
+
+  it('shows the publishing subscription with its payments', async () => {
+    const fake = setup()
+    renderAdmin(<ListingDetailPage />, ROUTE)
+    const card = (await screen.findByRole('heading', { name: 'اشتراك النشر' })).closest('section')!
+    expect(await within(card).findByText('ساري')).toBeInTheDocument()
+    expect(within(card).getByText('مفعل')).toBeInTheDocument()
+    expect(within(card).getByText('23 ر.س / 30 يومًا')).toBeInTheDocument()
+    expect(within(card).getByText('مدفوعة')).toBeInTheDocument()
+    expect(fake.rpcCalls('admin_get_listing_subscription')).toEqual([{ p_listing_id: ID }])
+  })
+
+  it('subscription without payments.read hides payment rows; auto-expired is explained', async () => {
+    setup(
+      { ...FIXTURE, listing: { ...FIXTURE.listing, status: 'ARCHIVED' } },
+      { admin_get_listing_subscription: () => ({ ...SUBSCRIPTION, active: false, auto_expired: true, paid_until: '2026-11-01T09:00:00+00:00', payments: null }) },
+    )
+    renderAdmin(<ListingDetailPage />, { ...ROUTE, whoami: moderator(['listings.review']) })
+    expect(await screen.findByText('منتهٍ')).toBeInTheDocument()
+    expect(screen.getByText(/أُرشف هذا الإعلان لانتهاء اشتراكه/)).toBeInTheDocument()
+    expect(screen.getByText(/تفاصيل الدفعات لمن يملك صلاحية/)).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'دفعات هذا الإعلان' })).not.toBeInTheDocument()
+  })
+
+  it('a subscription error stays inside its card', async () => {
+    const fake = setup()
+    fake.failRpc('admin_get_listing_subscription', 'FORBIDDEN')
+    renderAdmin(<ListingDetailPage />, ROUTE)
+    expect(await screen.findByText('تعذر تحميل الاشتراك')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'ناقة مجاهيم للبيع' })).toBeInTheDocument()
   })
 
   it('works for archived and draft listings without actions', async () => {

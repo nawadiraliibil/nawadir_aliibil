@@ -10,7 +10,7 @@
 # الأخطاء: الرمز في message والتفاصيل JSON في details بحالة SQL ‏P0001؛
 # انظر api/errors.json. الرد jsonb ما لم يذكر غير ذلك.
 
-version: "1.7.0"
+version: "1.8.0"
 functions:
   accept_policies:
     description: "تسجيل موافقة صاحب الجلسة على نصوص سارية. تكرار الطلب لا يغير تاريخ الموافقة."
@@ -89,6 +89,24 @@ functions:
     errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND]
     requirement: "AD-FR-008، AD-FR-018"
     since: "0.1.0"
+  admin_get_listing_subscription:
+    description: "اشتراك إعلان واحد للوحة؛ الدفعات لمن يملك payments.read. القدرة: payments.read أو listings.review أو listings.hide."
+    access: "staff:payments.read|listings.review|listings.hide"
+    arguments: "p_listing_id uuid"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND]
+    note: "الرد وفق schemas/listing-subscription-admin: enforced وpaid_until وactive وauto_expired وpaid_count، وpayments (آخر 20) لمن يملك payments.read وإلا null."
+    requirement: "TEAM-DEC-019"
+    since: "1.8.0"
+  admin_get_payment_settings:
+    description: "إعدادات الدفع: الإنفاذ والمبلغ بالهللات والمدة بالأيام. القدرة: payments.read أو settings.manage."
+    access: "staff:payments.read|settings.manage"
+    arguments: ""
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED]
+    note: "الرد وفق schemas/payment-settings: enforce_payment وamount_halalas وcurrency (SAR) وperiod_days وupdated_at."
+    requirement: "TEAM-DEC-019"
+    since: "1.8.0"
   admin_get_promotion:
     description: "دعاية واحدة للموظف."
     access: "staff:promotions.manage"
@@ -163,6 +181,15 @@ functions:
     note: "قائمة كل الإعلانات لإدارة الظهور: p_status (DRAFT|PUBLISHED|HIDDEN|ARCHIVED|REJECTED أو فارغ)، p_query (جزء من العنوان أو اسم المعلن، أو المعرف العام public_ref أو معرف الإعلان)، p_limit (1-100، 50)، والتصفح بمفتاح آخر عنصر (p_after_changed_at, p_after_id) بترتيب status_changed_at تنازليًا. العنصر يضم listing_id وpublic_ref وstatus وtitle وowner_display_name وowner_status وhide_reason_code وhide_reason_text وhidden_at وغيرها."
     requirement: "AD-FR-018"
     since: "1.2.0"
+  admin_list_payments:
+    description: "قائمة دفعات الاشتراك للموظف، الأحدث أولًا، بمؤشر (created_at, id). القدرة: payments.read."
+    access: "staff:payments.read"
+    arguments: "p_status text DEFAULT NULL::text, p_query text DEFAULT NULL::text, p_limit integer DEFAULT 50, p_after_created_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_after_id uuid DEFAULT NULL::uuid"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, VALIDATION_FAILED]
+    note: "مصفوفة schemas/payment-admin، الأحدث إنشاءً أولًا. p_status: INITIATED | PAID أو فارغ؛ p_query (حتى 100): تطابق تام لمرجع الإعلان العام أو معرفه أو معرف الدفعة أو مرجع ميسر (الفاتورة أو الدفعة، دون حساسية حالة)، أو جزء من العنوان أو اسم المعلن؛ p_limit 1..200؛ الصفحة التالية بتمرير created_at وid لآخر عنصر معًا. لا بيانات بطاقات ولا رابط الفاتورة."
+    requirement: "TEAM-DEC-019"
+    since: "1.8.0"
   admin_list_promotions:
     description: "قائمة الدعايات للموظف، الأحدث تعديلًا أولًا، بمؤشر (updated_at, id)."
     access: "staff:promotions.manage"
@@ -172,6 +199,15 @@ functions:
     note: "مصفوفة schemas/promotion-admin، الأحدث تعديلًا أولًا. p_status: ACTIVE | PAUSED | ARCHIVED أو فارغ؛ p_limit 1..200؛ الصفحة التالية بتمرير updated_at وid لآخر عنصر معًا."
     requirement: "TEAM-DEC-017"
     since: "1.6.0"
+  admin_payment_stats:
+    description: "ملخص الإيراد (الشهر بتوقيت الرياض، 30 يومًا، الإجمالي، آخر ستة أشهر) والاشتراكات. القدرة: payments.read."
+    access: "staff:payments.read"
+    arguments: ""
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED]
+    note: "الرد وفق schemas/payment-stats: الإعدادات، والإيراد (الشهر الجاري بتوقيت الرياض، آخر 30 يومًا، الإجمالي)، وآخر ستة أشهر (YYYY-MM، الأقدم أولًا)، والاشتراكات (السارية، المنتهية خلال 7 أيام، المنشورة المتأخرة التي لم تؤرشف بعد، المؤرشفة بالانتهاء)، والمنشور بلا اشتراك قط، والدفعات غير المكتملة خلال 24 ساعة. المبالغ بالهللات."
+    requirement: "TEAM-DEC-019"
+    since: "1.8.0"
   admin_publish_settings:
     description: "نشر مسودة الإعدادات بإصدار جديد. ذري مع حدود التخزين. القدرة: settings.manage."
     access: "staff:settings.manage"
@@ -305,6 +341,15 @@ functions:
     errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND, INVALID_STATE, VALIDATION_FAILED]
     requirement: "AD-FR-036"
     since: "1.0.0"
+  admin_update_payment_settings:
+    description: "تعديل إعدادات الدفع؛ يسري فورًا ويسجل. المبلغ 100..1000000 هللة، المدة 1..366 يومًا. القدرة: settings.manage."
+    access: "staff:settings.manage"
+    arguments: "p_enforce_payment boolean, p_amount_halalas integer, p_period_days integer, p_note text DEFAULT NULL::text"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, VALIDATION_FAILED]
+    note: "يسري فورًا (لا إصدارات). p_amount_halalas 100..1000000، p_period_days 1..366، p_note حتى 500 حرف داخلية في سجل الإجراءات (payment.settings_updated بالقيم السابقة والجديدة). VALIDATION_FAILED بالحقول المرفوضة كلها. المبلغ والمدة الجديدان للدفعات الجديدة فقط. الرد schemas/payment-settings."
+    requirement: "TEAM-DEC-019"
+    since: "1.8.0"
   admin_update_promotion_settings:
     description: "تحديث إعدادات عرض الدعايات (الفاصل 4 إلى 30)."
     access: "staff:promotions.manage"
@@ -331,11 +376,12 @@ functions:
     requirement: "AD-FR-037"
     since: "0.1.0"
   admin_upsert_city:
-    description: "إضافة مدينة تابعة لمنطقة أو تعديلها. القدرة: lookups.manage."
+    description: "إضافة مدينة تابعة لمنطقة أو تعديلها، مع إحداثيات اختيارية (إغفالها يبقيها، وp_clear_coordinates يزيلها). القدرة: lookups.manage."
     access: "staff:lookups.manage"
-    arguments: "p_id integer, p_region_id integer, p_name_ar text, p_sort_order integer DEFAULT NULL::integer"
+    arguments: "p_id integer, p_region_id integer, p_name_ar text, p_sort_order integer DEFAULT NULL::integer, p_lat double precision DEFAULT NULL::double precision, p_lng double precision DEFAULT NULL::double precision, p_clear_coordinates boolean DEFAULT false"
     returns: "jsonb"
     errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, VALIDATION_FAILED, NOT_FOUND, INVALID_STATE]
+    note: "1.8.0 (INT-011): p_lat وp_lng اختياريان معًا داخل نطاق المملكة (العرض 16..33، الطول 34..56)، وإلا VALIDATION_FAILED بالحقلين lat وlng. إغفالهما عند التعديل يبقي الإحداثيات (الاستدعاء بالوسائط الأربعة القديمة يعمل كما كان)، وp_clear_coordinates = true يزيلها ولا يجتمع معهما. الرد صف المدينة بما فيه lat وlng."
     requirement: "AD-FR-037"
     since: "0.1.0"
   admin_upsert_moderation_reason:
@@ -388,15 +434,6 @@ functions:
     errors: [AUTH_REQUIRED, FORBIDDEN, ACCOUNT_SUSPENDED, NOT_FOUND, INVALID_STATE, VALIDATION_FAILED]
     requirement: "AD-FR-007"
     since: "0.1.0"
-  block_user:
-    description: "يحظر مستخدمًا: لا رسائل جديدة في الاتجاهين ولا ردود على إعلانات الطرف الآخر. التكرار آمن."
-    access: "user"
-    arguments: "p_user_id uuid"
-    returns: "jsonb"
-    errors: [AUTH_REQUIRED, FORBIDDEN, ACCOUNT_SUSPENDED, NOT_FOUND, VALIDATION_FAILED]
-    idempotency: "التكرار آمن."
-    requirement: "AD-FR-033"
-    since: "0.3.0"
   attach_payment_invoice:
     description: "service_role فقط: يربط الدفعة بفاتورة ميسر ورابط صفحة الدفع."
     access: "service"
@@ -416,6 +453,15 @@ functions:
     note: "لا يستدعيها العميل؛ تستدعيها دالة Edge ‏create-payment."
     requirement: "TEAM-DEC-019"
     since: "1.7.0"
+  block_user:
+    description: "يحظر مستخدمًا: لا رسائل جديدة في الاتجاهين ولا ردود على إعلانات الطرف الآخر. التكرار آمن."
+    access: "user"
+    arguments: "p_user_id uuid"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, ACCOUNT_SUSPENDED, NOT_FOUND, VALIDATION_FAILED]
+    idempotency: "التكرار آمن."
+    requirement: "AD-FR-033"
+    since: "0.3.0"
   bump_listing:
     description: "تجديد ظهور إعلان منشور بعد مرور المهلة. لا يغير محتواه ولا تاريخ نشره الأول."
     access: "user"
@@ -617,14 +663,6 @@ functions:
     note: "الرد {enabled, feed_interval, items} وفق schemas/active-promotions. p_placement: HOME_FEED | SEARCH_RESULTS. p_region_id اختياري: الدعايات العامة والمحصورة بهذه المنطقة؛ دونه كل الجارية. items حتى 20 بترتيب priority تنازليًا ثم starts_at تنازليًا، وفارغة إن enabled = false. التطبيق يدرج بطاقة بعد كل feed_interval إعلانًا ويدوّر items."
     requirement: "TEAM-DEC-017"
     since: "1.6.0"
-  mark_conversation_read:
-    description: "يعلّم المحادثة مقروءة لصاحب الجلسة."
-    access: "user"
-    arguments: "p_conversation_id uuid"
-    returns: "jsonb"
-    errors: [AUTH_REQUIRED, FORBIDDEN, NOT_FOUND]
-    requirement: "AD-FR-031"
-    since: "0.3.0"
   list_pending_payments:
     description: "service_role فقط: دفعات المالك المعلقة لإعلان (آخر 7 أيام) بمعرفات فواتيرها."
     access: "service"
@@ -634,6 +672,14 @@ functions:
     note: "لا يستدعيها العميل؛ تستدعيها دالة Edge ‏confirm-payment."
     requirement: "TEAM-DEC-019"
     since: "1.7.0"
+  mark_conversation_read:
+    description: "يعلّم المحادثة مقروءة لصاحب الجلسة."
+    access: "user"
+    arguments: "p_conversation_id uuid"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, NOT_FOUND]
+    requirement: "AD-FR-031"
+    since: "0.3.0"
   mark_notifications_read:
     description: "تعليم إشعارات صاحب الجلسة كمقروءة ويعيد عددها. دون معرفات: كل غير المقروء."
     access: "user"
@@ -811,7 +857,7 @@ functions:
     requirement: "AD-NFR-002"
     since: "0.1.0"
   submit_listing:
-    description: "إرسال المسودة وينشرها مباشرة (لا مراجعة). يعيد الإعلان بحالة PUBLISHED وإصدار النسخة APPROVED؛ تعديل المنشور يسري فورًا. إعادة الطلب بالمعرف نفسه لا تنشئ إرسالًا ثانيًا."
+    description: "إرسال المسودة وينشرها مباشرة (لا مراجعة). يعيد الإعلان بحالة PUBLISHED وإصدار النسخة APPROVED؛ تعديل المنشور يسري فورًا. إعادة الطلب بالمعرف نفسه لا تنشئ إرسالًا ثانيًا. عند تفعيل الدفع، نشر المسودة يتطلب اشتراكًا ساريًا وإلا PAYMENT_REQUIRED."
     access: "user"
     arguments: "p_listing_id uuid, p_request_id uuid"
     returns: "jsonb"

@@ -34,10 +34,13 @@ const StaffPage = lazy(() => import('./features/staff/StaffPage'))
 const AuditPage = lazy(() => import('./features/staff/AuditPage'))
 const PromotionsPage = lazy(() => import('./features/promotions/PromotionsPage'))
 const PromotionEditorPage = lazy(() => import('./features/promotions/PromotionEditorPage'))
+const PaymentsPage = lazy(() => import('./features/payments/PaymentsPage'))
 
 const LISTINGS_CAPS = ['listings.hide', 'listings.review'] as const
 /** الدعايات التجارية (TEAM-DEC-017، العقد 1.6.0). */
 const PROMOTIONS_CAPS = ['promotions.manage'] as const
+/** المدفوعات (TEAM-DEC-019، العقد 1.8.0): الاطلاع بـpayments.read، وتعديل الإعدادات بـsettings.manage. */
+const PAYMENTS_CAPS = ['payments.read', 'settings.manage'] as const
 
 /** المسارات نسبية إلى /admin. */
 export const ADMIN_ROUTES: AdminRoute[] = [
@@ -48,6 +51,7 @@ export const ADMIN_ROUTES: AdminRoute[] = [
   { path: 'promotions', Component: PromotionsPage, caps: PROMOTIONS_CAPS },
   { path: 'promotions/new', Component: PromotionEditorPage, caps: PROMOTIONS_CAPS },
   { path: 'promotions/:promotionId', Component: PromotionEditorPage, caps: PROMOTIONS_CAPS },
+  { path: 'payments', Component: PaymentsPage, caps: PAYMENTS_CAPS },
   { path: 'reports', Component: ReportsPage, caps: ['reports.handle'] },
   { path: 'reports/:reportId', Component: ReportDetailPage, caps: ['reports.handle'] },
   { path: 'ratings', Component: RatingsPage, caps: ['ratings.moderate'] },
@@ -66,6 +70,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/admin/listings', label: 'إدارة الإعلانات', icon: '▤', caps: LISTINGS_CAPS, group: 'main' },
   { to: '/admin/accounts', label: 'الحسابات', icon: '◉', caps: ['accounts.manage'], group: 'main' },
   { to: '/admin/promotions', label: 'الدعايات التجارية', icon: '✦', caps: PROMOTIONS_CAPS, group: 'main' },
+  { to: '/admin/payments', label: 'المدفوعات والاشتراكات', icon: '¤', caps: PAYMENTS_CAPS, group: 'main' },
   { to: '/admin/reports', label: 'البلاغات والردود', icon: '⚑', caps: ['reports.handle'], group: 'moderation' },
   { to: '/admin/ratings', label: 'التقييمات والاعتراضات', icon: '★', caps: ['ratings.moderate'], group: 'moderation' },
   { to: '/admin/lookups', label: 'القوائم وأسباب الإشراف', icon: '☰', caps: ['lookups.manage'], group: 'config' },

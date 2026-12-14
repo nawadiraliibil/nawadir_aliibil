@@ -248,6 +248,30 @@
               },
               "name_ar": {
                 "type": "string"
+              },
+              "lat": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 16,
+                    "maximum": 33
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lng": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 34,
+                    "maximum": 56
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           }

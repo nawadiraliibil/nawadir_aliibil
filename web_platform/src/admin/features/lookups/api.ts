@@ -39,7 +39,7 @@ export async function fetchRegions(): Promise<Region[]> {
 export async function fetchCities(regionId: number): Promise<City[]> {
   const res = await getSupabase()
     .from('cities')
-    .select('id, region_id, name_ar, sort_order, is_active, updated_at')
+    .select('id, region_id, name_ar, lat, lng, sort_order, is_active, updated_at')
     .eq('region_id', regionId)
     .order('sort_order', { ascending: true })
     .order('id', { ascending: true })
@@ -104,14 +104,26 @@ export interface CityInput {
   region_id: number
   name_ar: string
   sort_order?: number
+  /**
+   * الإحداثيات (العقد 1.8.0، INT-011): غائبة ← تبقى كما هي (أو بلا إحداثيات للجديدة)،
+   * null ← تزال (p_clear_coordinates)، وزوج الرقمين ← يحفظ.
+   */
+  coordinates?: { lat: number; lng: number } | null
 }
 
 export async function upsertCity(input: CityInput): Promise<City> {
+  const coords =
+    input.coordinates === undefined
+      ? {}
+      : input.coordinates === null
+        ? { p_clear_coordinates: true }
+        : { p_lat: input.coordinates.lat, p_lng: input.coordinates.lng }
   const args = withNullableId<RpcArgs<'admin_upsert_city'>>({
     p_id: input.id,
     p_region_id: input.region_id,
     p_name_ar: input.name_ar,
     p_sort_order: input.sort_order,
+    ...coords,
   })
   return (await rpc('admin_upsert_city', args)) as City
 }

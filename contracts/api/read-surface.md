@@ -57,8 +57,12 @@
 
 الدعايات (`promotions.manage`، 1.6.0) لا تقرأ من جدول مباشرة؛ عبر `admin_list_promotions` و`admin_get_promotion` و`admin_get_promotion_settings`.
 
+المدفوعات والاشتراكات (1.8.0) لا تقرأ من جدول مباشرة؛ عبر `admin_list_payments` و`admin_payment_stats` (`payments.read`)، و`admin_get_payment_settings` (`payments.read` أو `settings.manage`)، و`admin_get_listing_subscription` (`payments.read` أو `listings.review` أو `listings.hide`؛ الدفعات لـ`payments.read` وحدها).
+
+`cities` يضم منذ 1.8.0 العمودين الاختياريين `lat` و`lng` (null لمدينة بلا إحداثيات)، في قراءة الجدول وفي `get_published_settings`.
+
 هاتف دخول المستخدم لا يقرأ من جدول؛ تعيده `admin_get_account` لمن يملك `accounts.manage`. جلسة موظف دون `aal2` لا تقرأ شيئًا من هذه القراءات الإدارية.
 
 ## مغلق أمام كل أدوار العميل
 
-`policy_documents`، `notification_outbox`، `comments` (القراءة العامة عبر `public_comments`)، `device_tokens`، `promotions` و`promotion_settings` و`promotion_event_log` (1.6.0، عبر الدوال فقط)، ومخطط `private` كله.
+`policy_documents`، `notification_outbox`، `comments` (القراءة العامة عبر `public_comments`)، `device_tokens`، `promotions` و`promotion_settings` و`promotion_event_log` (1.6.0، عبر الدوال فقط)، `payment_settings` و`listing_payments` و`listing_subscriptions` (1.7.0، عبر الدوال فقط)، ومخطط `private` كله.

@@ -1105,3 +1105,17 @@ legend {
   font-size: 0.9rem;
   padding: 0 4px;
 }
+
+/* إحداثيات المدينة (INT-011): حقلان متجاوران */
+.coords-row {
+  align-items: flex-start;
+}
+
+.coords-row > .field {
+  flex: 1 1 140px;
+  margin-bottom: 4px;
+}
+
+.coords-fieldset .field-hint {
+  margin: 0;
+}

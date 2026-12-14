@@ -35,6 +35,7 @@ export const ERROR_MESSAGES_AR: Record<string, string> = {
   FOLLOW_LIMIT_REACHED: 'بلغ الحساب حد المتابعات.',
   RATING_NOT_ELIGIBLE: 'لا يحق التقييم.',
   RATING_EXISTS: 'التقييم موجود مسبقًا.',
+  PAYMENT_REQUIRED: 'نشر الإعلان يتطلب اشتراكًا شهريًا ساريًا (الدفع عبر ميسر من التطبيق).',
   // رموز اللوحة نفسها (ليست من الخادم).
   NETWORK: 'تعذر الاتصال بالخادم. تحقق من الاتصال ثم أعد المحاولة.',
   UNKNOWN: 'حدث خطأ غير متوقع. أعد المحاولة.',

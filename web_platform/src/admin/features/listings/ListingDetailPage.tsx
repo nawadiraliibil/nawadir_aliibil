@@ -22,6 +22,7 @@ import {
   listingStatusTone,
   useNotify,
 } from '@admin/ui'
+import { ListingSubscriptionCard } from '@admin/features/payments/ListingSubscriptionCard'
 import { fetchListingExtras, fetchListingReview, listingKeys, useLookupNames, useReasonLabels } from './api'
 import { decisionLabel, isAutoPublish, latestHide } from './helpers'
 import { VersionContent } from './VersionContent'
@@ -347,6 +348,8 @@ export default function ListingDetailPage() {
           )}
         </Card>
       </div>
+
+      <ListingSubscriptionCard listingId={listing.id} />
 
       <Card title="محتوى الإعلان">
         {hasDraft && (

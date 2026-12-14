@@ -151,11 +151,11 @@ describe('SettingsPage', () => {
     await setValue(user, field(/أقل طول للعنوان/), '30')
     expect(screen.queryByTestId('soft-warning-listing.title_min')).not.toBeInTheDocument()
     await setValue(user, field(/أقل طول للعنوان/), '31')
-    expect(screen.getByTestId('soft-warning-listing.title_min')).toHaveTextContent('أعلى من 30 حرفًا قد يجعل العنوان الذي يولده التطبيق')
+    expect(screen.getByTestId('soft-warning-listing.title_min')).toHaveTextContent('أعلى من 30 حرفًا يجعل التطبيق يكرر عبارة «- نوادر الإبل» في العنوان')
     expect(field(/أقل طول للعنوان/)).not.toHaveAttribute('aria-invalid')
 
     await setValue(user, field(/أقل طول للوصف/), '86')
-    expect(screen.getByTestId('soft-warning-listing.description_min')).toHaveTextContent('أعلى من 85 حرفًا قد يجعل الوصف')
+    expect(screen.getByTestId('soft-warning-listing.description_min')).toHaveTextContent('يكرر عبارة «للتواصل استخدم أرقام الإعلان.» في الوصف')
 
     // التنبيه لا يمنع الحفظ؛ الخادم يقبل القيمة.
     await user.click(screen.getByRole('button', { name: 'حفظ المسودة' }))

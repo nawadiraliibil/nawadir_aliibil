@@ -25,6 +25,9 @@ export interface City {
   id: number
   region_id: number
   name_ar: string
+  /** مركز المدينة التقريبي (العقد 1.8.0، INT-011)؛ null بلا إحداثيات. */
+  lat: number | null
+  lng: number | null
   sort_order: number
   is_active: boolean
   updated_at: string

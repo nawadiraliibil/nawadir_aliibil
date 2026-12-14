@@ -1,19 +1,28 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
-import { Alert, Button, Card, ErrorState, Loading, SelectField } from '@admin/ui'
-import { formatDateTime } from '@admin/lib/format'
+import { Alert, Badge, Button, Card, ErrorState, Loading, SelectField } from '@admin/ui'
+import { formatDateTime, formatNumber } from '@admin/lib/format'
 import { fetchCities, fetchRegions, lookupKeys } from './api'
 import { LookupList } from './LookupList'
 import { CityDialog } from './NameLookupDialogs'
 import type { City, Region } from './types'
 
 /**
- * التطبيق يملأ منطقة الإعلان الجديد ومدينته من موقع الجهاز (MOBILE-POST-AUTOPLACE-20261130)،
- * بجدول إحداثيات داخله يطابق اسم المدينة داخل منطقتها؛ جدول المدن في الخادم بلا إحداثيات.
+ * التطبيق يملأ منطقة الإعلان الجديد ومدينته من موقع الجهاز (MOBILE-POST-AUTOPLACE-20261130): يفضّل
+ * إحداثيات المدينة من الخادم (العقد 1.8.0، INT-011)، وإلا يطابق اسمها داخل منطقتها في جدوله الاحتياطي.
  */
 export const AUTO_PLACE_NOTE =
-  'عند نشر إعلان جديد يختار التطبيق المنطقة والمدينة الأقرب إلى موقع الجهاز، بمطابقة اسم المدينة داخل منطقتها. المدينة الجديدة أو التي يتغير اسمها لا تُختار تلقائيًا حتى يحدّث مطور الجوال جدول الإحداثيات، وتبقى متاحة للاختيار اليدوي.'
+  'عند نشر إعلان جديد يختار التطبيق المنطقة والمدينة الأقرب إلى موقع الجهاز بإحداثيات المدن هنا. المدينة بلا إحداثيات لا تُختار تلقائيًا إلا إن طابق اسمها جدولًا احتياطيًا داخل التطبيق، وتبقى متاحة للاختيار اليدوي.'
+
+function Coordinates({ city }: { city: City }) {
+  if (city.lat == null || city.lng == null) return <Badge tone="warning">بلا إحداثيات</Badge>
+  return (
+    <span className="small" dir="ltr">
+      {city.lat.toFixed(4)}، {city.lng.toFixed(4)}
+    </span>
+  )
+}
 
 /**
  * المدن تعرض وترتب داخل منطقة واحدة: sort_order للمدن يبدأ من 10 في كل منطقة
@@ -34,6 +43,7 @@ export function CitiesTab({ canManage }: { canManage: boolean }) {
     enabled: regionId !== null,
   })
   const [editing, setEditing] = useState<{ value: City | null } | null>(null)
+  const missing = (citiesQ.data ?? []).filter((c) => c.is_active && (c.lat == null || c.lng == null)).length
 
   function chooseRegion(id: string) {
     setParams(
@@ -68,6 +78,11 @@ export function CitiesTab({ canManage }: { canManage: boolean }) {
         <Alert tone="info" title="الاختيار التلقائي في التطبيق">
           {AUTO_PLACE_NOTE}
         </Alert>
+        {missing > 0 && (
+          <Alert tone="warning">
+            {formatNumber(missing)} من مدن «{selected?.name_ar}» الفعالة بلا إحداثيات. أضفها من «تعديل» ليختارها التطبيق تلقائيًا.
+          </Alert>
+        )}
         {citiesQ.isPending ? (
           <Loading />
         ) : citiesQ.isError ? (
@@ -85,6 +100,7 @@ export function CitiesTab({ canManage }: { canManage: boolean }) {
             emptyTitle="لا توجد مدن في هذه المنطقة بعد."
             columns={[
               { key: 'name', header: 'المدينة', render: (r) => r.name_ar },
+              { key: 'coords', header: 'الإحداثيات', render: (r) => <Coordinates city={r} /> },
               { key: 'updated', header: 'آخر تعديل', render: (r) => <span className="small muted">{formatDateTime(r.updated_at)}</span> },
             ]}
           />

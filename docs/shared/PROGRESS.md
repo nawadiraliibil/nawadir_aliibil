@@ -1423,3 +1423,82 @@
 - الفحوص: `flutter analyze` بلا ملاحظات؛ `flutter test test/features/listing` ‏87 ناجحًا (1 متجاوز)؛ المجموعة الكاملة `flutter test`: 382 ناجحًا و4 متجاوزة، دون إخفاقات.
 - **لم ينفذ:** جانب الخلفية من INT-011 (عمودا `lat`/`lng` في `cities` وإضافتهما إلى `get_published_settings` و`admin_upsert_city`، وعقد إضافي، وتعبئة من الجدول المضمَّن). لا Docker ولا Supabase CLI ولا Node في هذا الجهاز، وتغيير توقيع `admin_upsert_city` يمس `99_api_surface` والأنواع المولدة؛ لم أكتبه دون قدرة على تشغيله. يبقى INT-011 مفتوحًا. كذلك لم تنفذ: بنود INT-005 (ملفا الربط وصفحة المعاينة ضمن `web_platform/`)، وفجوات INT-003 الإحدى عشرة، وفحوص INT-012 المحلية، وتجهيزات INT-006 (عند المالك).
 - الخطوة التالية: تنفيذ الخلفية لـINT-011 على جهاز فيه Docker، أو بإسناد لاحق.
+
+## ADMIN-SYNC-20261214 — مواءمة اللوحة مع تحديثات الجوال (الدفع وINT-011)
+
+- التاريخ: 2026-12-14 — Asia/Riyadh؛ Claude Code (ADMIN، بطلب المستخدم: «حسّن لوحة التحكم لتتماشى مع آخر تحديثات الهاتف»). الحالة: **قيد التنفيذ**.
+- المسارات: `web_platform/src/admin/` واختباراتها، و`docs/shared/`. لا تعديل في `mobile_app/`. أي تعديل في `supabase/` أو `contracts/` ينتظر إسنادًا صريحًا.
+- السحب: سُحب `a85e110` (MOBILE-PAY-20261207) و`87649d2` (MOBILE-SYNC-20261212) إلى `main` محليًا.
+- **ما وجدته عند التحقق** (يخالف التوثيق المسحوب):
+  - ترحيل `20261207100000_listing_payments` **مطبق** على مشروع التطوير.
+  - دوال Edge `create-payment` و`confirm-payment` و`moyasar-webhook` منشورة (ACTIVE؛ الويبهوك `verify_jwt = false`).
+  - `payment_settings.enforce_payment = true` منذ 2026-12-12، وتوجد دفعة مدفوعة واحدة واشتراك واحد.
+  - بينما `contracts/CHANGELOG.md` (1.7.0) وINT-012 وMOBILE-PAY-20261207 تقول «لم يطبق على أي بيئة ولم يجرب».
+- أثر السحب على اللوحة:
+  - `tsc -b` ناجح.
+  - `vitest run`: فشل واحد من 295، هو `core.test.ts` («رسالة عربية لكل رمز في errors.json»)، لأن الرمز الجديد `PAYMENT_REQUIRED` بلا نص في `lib/errors.ts`.
+  - فشل تشغيل آخر لكل الملفات بخطأ بيئة Vitest («failed to find the current suite»)، ولم يتكرر عند الإعادة.
+- **إسناد صريح (2026-12-14):** وافق المستخدم على تنفيذ الجزأين كاملين ضمن هذه المهمة:
+  1. إدارة المدفوعات (INT-012): ترحيل إضافي بدوال إدارة وصلاحيات وتدقيق، وعقد إضافي، وتطبيق الترحيل على مشروع التطوير، وصفحة «المدفوعات» في اللوحة.
+  2. INT-011: عمودا `lat`/`lng` في `cities` وتعبئتهما، وإضافتهما إلى `get_published_settings` و`admin_upsert_city`، وحقلا الإحداثيات في اللوحة.
+  - المسارات الإضافية: `supabase/migrations/` (ملفات جديدة فقط) و`supabase/tests/` و`contracts/`.
+  - لا مهمة نشطة أخرى على هذه الملفات (آخرها MOBILE-SYNC-20261212، منتهية).
+
+### ADMIN-SYNC-20261214 — تحديث: التسليم (2026-12-14)
+
+- الكاتب: ADMIN / Claude Code. الحالة: **منفذ ومجرّب آليًا، غير مرفوع (لا commit)**. لم يُجرَّب يدويًا في المتصفح على مشروع التطوير.
+- **الخلفية (`supabase/`، إسناد صريح):**
+  - `migrations/20261214170548_admin_payments.sql`، منشور على مشروع التطوير:
+    - القدرة `payments.read`؛
+    - الدوال `admin_get_payment_settings` و`admin_update_payment_settings` و`admin_list_payments` و`admin_payment_stats` و`admin_get_listing_subscription`؛
+    - فهرسان على `listing_payments`؛
+    - حدث التدقيق `payment.settings_updated`.
+  - `migrations/20261214171312_city_coordinates.sql`، منشور على مشروع التطوير:
+    - العمودان `cities.lat` و`cities.lng`، معبآن من الجدول المضمَّن في الجوال؛
+    - إضافتهما إلى `get_published_settings`؛
+    - `admin_upsert_city` بوسائط إحداثيات اختيارية.
+  - الاختبارات: `tests/database/29_admin_payments.test.sql` و`30_city_coordinates.test.sql`، وتحديث `99_api_surface.test.sql`.
+- **العقد 1.8.0 (`contracts/`):**
+  - `VERSION` و`CHANGELOG.md` و`api/rpc.yaml` (مولد) و`api/read-surface.md`؛
+  - أربعة مخططات جديدة، وتحديث `published-settings.schema.json`؛
+  - `generated/database.types.ts` و`fixtures/admin-whoami.json`؛
+  - `tools/build_rpc.mjs` (خيار `RPC_FUNCTIONS_JSON`) و`tools/build_schemas.mjs`.
+- **اللوحة (`web_platform/src/admin/`):**
+  - صفحة «المدفوعات والاشتراكات» (`features/payments/`)، وتظهر لمن يملك `payments.read` أو `settings.manage`. تضم:
+    - إعدادات الدفع: الإنفاذ والمبلغ والمدة، وتعديلها بنافذة تأكيد تعدد التغييرات مع سبب اختياري؛
+    - ملخص الإيراد والاشتراكات، والإيراد الشهري لستة أشهر؛
+    - تنبيه بالإعلانات المنشورة المنتهي اشتراكها حين لا تعمل الأرشفة الدورية؛
+    - سجل الدفعات بتصفية وبحث وتحميل تدريجي.
+  - بطاقة «اشتراك النشر» في صفحة الإعلان (`ListingSubscriptionCard`).
+  - حقلا الإحداثيات في نافذة المدينة: لصق «خط العرض، خط الطول» يملأ الحقلين، وتفريغهما يحذف الإحداثيات.
+  - عمود «الإحداثيات» ومؤشر «بلا إحداثيات» في قائمة المدن، وتنبيه بعدد المدن الفعالة بلا إحداثيات.
+  - تعديلات مساندة:
+    - `PAYMENT_REQUIRED` في `lib/errors.ts`؛
+    - القدرة وتسميات التدقيق؛
+    - `lib/rpc.ts` يقبل شكل الأنواع المولد عبر MCP؛
+    - نص تنبيه الحد الأدنى في الإعدادات (الجوال صار يكرر التكملة)؛
+    - رابط القائمة الجانبية.
+- **الفحوص المنفذة ونتائجها الفعلية:**
+  - مشروع التطوير، كل ترحيل مع اختباراته في معاملة متراجع عنها قبل النشر:
+    - `29_admin_payments`: ‏46/46؛
+    - `30_city_coordinates`: ‏22/22؛
+    - `99_api_surface`: ‏4/4.
+  - بعد النشر:
+    - 149 مدينة بإحداثيات و3 بلا إحداثيات؛
+    - نسخة واحدة من `admin_upsert_city`؛
+    - الدوال الجديدة متاحة لـ`authenticated` لا لـ`anon`.
+  - تنبيهات الأمان في Supabase: لا نوع جديد، والقائم نمط معروف (جداول بلا سياسات RLS مقصودة، ودوال `security definer` للموظفين).
+  - `build_rpc.mjs`: ‏105 دوال.
+  - `npx tsc -b`: ناجح.
+  - `npx vitest run`: ‏321/321 في 24 ملفًا.
+    - الجديد: `payments/logic.test.ts` و`payments/payments.test.tsx`، وثلاث حالات اشتراك في `ListingDetailPage.test.tsx`، وحالات الإحداثيات في `LookupsPage.test.tsx`.
+    - عُدِّل توقع روابط الرئيسية في `OverviewPage.test.tsx` لإضافة الرابط الجديد.
+  - `npx vite build`: ناجح.
+- **ملاحظة بيئة:** في Git Bash فشل تشغيل Vitest مرتين بخطأ «failed to find the current suite» قبل تشغيل أي اختبار، ونجح التشغيل نفسه من PowerShell. يبدو أن السبب حالة حرف القرص في مسار العمل (`/c/` مقابل `C:\`)، ولم أتحقق من ذلك.
+- **لم ينفذ / مفتوح:**
+  - لا أمثلة جديدة لدوال الدفع في `fixtures/`، لأن ردود مشروع التطوير فيها بيانات دفع فعلية.
+  - لم تُجدول `expire_unpaid_listings()`، وتعرض اللوحة عدد المتأخر بدلًا من ذلك.
+  - ثلاث مدن بلا إحداثيات تضاف من اللوحة: البيضاء وثار وغامد الزناد.
+  - قرارات TEAM-DEC-019 المفتوحة كما هي.
+  - التفاصيل في INT-011 وINT-012.
+- الخطوة التالية: مراجعة المالك ثم commit/push بطلبه. بعد النشر: تجربة يدوية للصفحة بحساب مدير ومشرف بقدرة `payments.read` فقط.

@@ -14,6 +14,7 @@ export const CAPABILITIES = [
   'audit.read',
   'stats.read',
   'promotions.manage',
+  'payments.read',
 ] as const
 
 export type Capability = (typeof CAPABILITIES)[number]
@@ -33,6 +34,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   'audit.read': 'سجل الإجراءات',
   'stats.read': 'التقارير التجميعية',
   'promotions.manage': 'الدعايات التجارية',
+  'payments.read': 'المدفوعات والاشتراكات (اطلاع)',
 }
 
 export const ROLE_LABELS: Record<StaffRole, string> = {

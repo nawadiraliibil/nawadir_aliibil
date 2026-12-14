@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/payment-admin.schema.json",
+  "title": "عنصر في رد admin_list_payments",
+  "description": "دفعة اشتراك واحدة. لا بيانات بطاقات؛ مراجع ميسر للمطابقة فقط.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "status",
+    "amount_halalas",
+    "currency",
+    "period_days",
+    "created_at",
+    "paid_at",
+    "moyasar_invoice_id",
+    "moyasar_payment_id",
+    "listing_id",
+    "public_ref",
+    "listing_status",
+    "listing_deleted",
+    "title",
+    "owner_id",
+    "owner_display_name"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "enum": [
+        "INITIATED",
+        "PAID"
+      ]
+    },
+    "amount_halalas": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "بالهللات (100 = ريال)"
+    },
+    "currency": {
+      "const": "SAR"
+    },
+    "period_days": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "paid_at": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "moyasar_invoice_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "moyasar_payment_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "listing_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "public_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "listing_status": {
+      "enum": [
+        "DRAFT",
+        "UNDER_REVIEW",
+        "REJECTED",
+        "PUBLISHED",
+        "HIDDEN",
+        "ARCHIVED"
+      ]
+    },
+    "listing_deleted": {
+      "type": "boolean"
+    },
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "owner_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "owner_display_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}
