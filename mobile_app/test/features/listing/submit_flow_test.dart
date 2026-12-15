@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nawadir_aliibil/core/errors/app_error.dart';
 import 'package:nawadir_aliibil/features/listing/application/post_controller.dart';
 import 'package:nawadir_aliibil/features/listing/data/media_models.dart';
 import 'package:nawadir_aliibil/features/listing/presentation/preview_step.dart';
+import 'package:nawadir_aliibil/features/payments/application/payments_providers.dart';
+import 'package:nawadir_aliibil/features/payments/presentation/moyasar_payment_form.dart';
+import 'package:nawadir_aliibil/features/payments/presentation/payment_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../helpers/fake_auth_backend.dart';
@@ -37,6 +41,7 @@ Future<FakeListingServer> _openFinish(
   Map<String, Object?> form = _requiredForm,
   FakeListingServer? server,
   bool withPhotos = true,
+  List<Override> overrides = const [],
 }) async {
   // شاشة طويلة: القائمة كسولة ولا تبني ما خارج الإطار.
   tester.view.physicalSize = const Size(800, 2600);
@@ -54,6 +59,7 @@ Future<FakeListingServer> _openFinish(
     auth: FakeAuthBackend(signedIn: true),
     rpc: rpc,
     media: FakeMediaBackend(),
+    extraOverrides: overrides,
     photos: FakePhotoSource(
       gallery: [
         for (var i = 1; i <= 3; i++)
@@ -292,6 +298,80 @@ void main() {
     // عاد إلى المعالج وأكمل الإرسال تلقائيًا.
     expect(server.submitRequestIds, hasLength(1));
     expect(find.text('تم نشر إعلانك'), findsOneWidget);
+  });
+
+  testWidgets('الدفع مطلوب: يدفع ثم يُنشر الإعلان مباشرة', (tester) async {
+    final server = FakeListingServer()
+      ..submitFailures.add(
+        const PostgrestException(message: 'PAYMENT_REQUIRED', code: 'P0001'),
+      );
+    var confirms = 0;
+    await _openFinish(
+      tester,
+      server: server,
+      overrides: [
+        // لا دفعة سابقة في السؤال الأول، والثاني يجدها مدفوعة.
+        edgeInvokerProvider.overrideWithValue((name, body) async {
+          if (name == 'create-payment') {
+            return {
+              'payment_id': 'pay-1',
+              'amount_halalas': 2300,
+              'publishable_key': 'pk_test_fake',
+            };
+          }
+          return {'paid': ++confirms > 1, 'paid_until': null};
+        }),
+        paymentFormBuilderProvider.overrideWithValue(
+          (checkout, onOutcome) => TextButton(
+            onPressed: () => onOutcome(PaymentOutcome.succeeded),
+            child: const Text('ادفع الآن'),
+          ),
+        ),
+      ],
+    );
+    await _tapText(tester, _declare);
+    await _tapText(tester, 'نشر الإعلان');
+
+    expect(find.byType(PaymentScreen), findsOneWidget);
+    expect(find.text('يُنشر إعلانك مباشرة بعد نجاح الدفع'), findsOneWidget);
+    await _tapText(tester, 'ادفع الآن');
+
+    expect(find.byType(PaymentScreen), findsNothing);
+    expect(find.text('تم نشر إعلانك'), findsOneWidget);
+    expect(server.submitRequestIds, hasLength(2));
+  });
+
+  testWidgets('إغلاق شاشة الدفع يبقي المسودة دون نشر', (tester) async {
+    final server = FakeListingServer()
+      ..submitFailures.add(
+        const PostgrestException(message: 'PAYMENT_REQUIRED', code: 'P0001'),
+      );
+    await _openFinish(
+      tester,
+      server: server,
+      overrides: [
+        edgeInvokerProvider.overrideWithValue(
+          (name, body) async => name == 'create-payment'
+              ? {
+                  'payment_id': 'pay-1',
+                  'amount_halalas': 2300,
+                  'publishable_key': 'pk_test_fake',
+                }
+              : {'paid': false, 'paid_until': null},
+        ),
+        paymentFormBuilderProvider.overrideWithValue(
+          (checkout, onOutcome) => const SizedBox(),
+        ),
+      ],
+    );
+    await _tapText(tester, _declare);
+    await _tapText(tester, 'نشر الإعلان');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('لم يكتمل الدفع'), findsOneWidget);
+    expect(find.text('تم نشر إعلانك'), findsNothing);
+    expect(server.submitRequestIds, hasLength(1));
   });
 
   testWidgets('الحساب الموقوف: تنبيه H08 ولا زر نشر', (tester) async {

@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moyasar/moyasar.dart';
 import 'package:nawadir_aliibil/app/theme/app_theme.dart';
 import 'package:nawadir_aliibil/core/errors/app_error.dart';
 import 'package:nawadir_aliibil/core/errors/error_messages.dart';
 import 'package:nawadir_aliibil/core/format/money.dart';
 import 'package:nawadir_aliibil/core/supabase/rpc.dart';
-import 'package:nawadir_aliibil/features/browse/presentation/listing_detail_screen.dart'
-    show externalLauncherProvider;
 import 'package:nawadir_aliibil/features/payments/application/payments_providers.dart';
 import 'package:nawadir_aliibil/features/payments/data/listing_payment.dart';
 import 'package:nawadir_aliibil/features/payments/data/payments_repository.dart';
 import 'package:nawadir_aliibil/features/payments/presentation/listing_payment_card.dart';
+import 'package:nawadir_aliibil/features/payments/presentation/moyasar_payment_form.dart';
+import 'package:nawadir_aliibil/features/payments/presentation/payment_screen.dart';
 
 import '../../helpers/fake_rpc.dart';
 
@@ -43,9 +44,9 @@ class _Edge {
     calls.add((name, body));
     return switch (name) {
       'create-payment' => {
-        'payment_id': 'pay-1',
+        'payment_id': 'pay-${calls.where((c) => c.$1 == name).length}',
         'amount_halalas': 2300,
-        'checkout_url': 'https://checkout.moyasar.com/invoices/inv_1',
+        'publishable_key': 'pk_test_fake',
       },
       'confirm-payment' => {
         'paid': confirmPaid,
@@ -57,6 +58,8 @@ class _Edge {
 }
 
 void main() {
+  _moyasarFormTests();
+
   group('المبلغ', () {
     test('الهللات إلى ريالات', () {
       expect(formatHalalas(2300), '23');
@@ -113,9 +116,10 @@ void main() {
       });
 
       final checkout = await repo.startCheckout(_listing);
-      expect(checkout.checkoutUrl.host, 'checkout.moyasar.com');
+      expect(checkout.paymentId, 'pay-1');
+      expect(checkout.publishableKey, 'pk_test_fake');
       expect(edge.calls.single.$1, 'create-payment');
-      expect(edge.calls.single.$2, {'listing_id': _listing});
+      expect(edge.calls.single.$2, {'listing_id': _listing, 'in_app': true});
 
       final confirmation = await repo.confirm(_listing);
       expect(confirmation.paid, isTrue);
@@ -138,24 +142,45 @@ void main() {
     });
   });
 
+  group('نتيجة مكتبة ميسر', () {
+    test('الإلغاء والرفض والانقطاع لا تعد نجاحًا', () {
+      expect(paymentOutcome(PaymentCanceledError()), PaymentOutcome.canceled);
+      expect(paymentOutcome(AuthError('x')), PaymentOutcome.declined);
+      expect(paymentOutcome(NetworkError()), PaymentOutcome.unknown);
+      expect(paymentOutcome(null), PaymentOutcome.unknown);
+    });
+  });
+
   group('بطاقة الدفع', () {
-    Future<(_Edge, List<Uri>)> pump(
+    /// نموذج مزيف مكان نموذج ميسر: زر لكل نتيجة.
+    Widget fakeForm(
+      InAppCheckout checkout,
+      ValueChanged<PaymentOutcome> onOutcome,
+    ) => Column(
+      children: [
+        Text(checkout.paymentId),
+        for (final o in PaymentOutcome.values)
+          TextButton(
+            key: ValueKey('fake-${o.name}'),
+            onPressed: () => onOutcome(o),
+            child: Text(o.name),
+          ),
+      ],
+    );
+
+    Future<_Edge> pump(
       WidgetTester tester, {
       required Map<String, dynamic> status,
       bool confirmPaid = false,
     }) async {
       final edge = _Edge(confirmPaid: confirmPaid);
-      final opened = <Uri>[];
       final rpc = FakeRpc({'get_listing_payment_status': (_) => status});
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             rpcProvider.overrideWithValue(rpc.caller),
             edgeInvokerProvider.overrideWithValue(edge.call),
-            externalLauncherProvider.overrideWithValue((uri) async {
-              opened.add(uri);
-              return true;
-            }),
+            paymentFormBuilderProvider.overrideWithValue(fakeForm),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
@@ -164,7 +189,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      return (edge, opened);
+      return edge;
+    }
+
+    Future<void> tapKey(WidgetTester tester, String key) async {
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
     }
 
     testWidgets('لا تظهر حين الدفع غير مفعّل ولا اشتراك', (tester) async {
@@ -177,38 +207,63 @@ void main() {
       expect(find.byKey(const ValueKey('pay-button')), findsNothing);
     });
 
-    testWidgets('تعرض 23 ريالًا وتفتح صفحة ميسر عند الضغط', (tester) async {
-      final (edge, opened) = await pump(tester, status: _status());
+    testWidgets('تعرض 23 ريالًا وتفتح شاشة الدفع داخل التطبيق', (tester) async {
+      final edge = await pump(tester, status: _status());
       expect(find.text('ادفع 23 ريالًا'), findsOneWidget);
       expect(find.text('23 ريالًا في الشهر لكل إعلان'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('pay-button')));
-      await tester.pumpAndSettle();
+      await tapKey(tester, 'pay-button');
 
+      expect(find.byType(PaymentScreen), findsOneWidget);
       expect(edge.calls.single.$1, 'create-payment');
-      expect(
-        opened.single.toString(),
-        'https://checkout.moyasar.com/invoices/inv_1',
-      );
-      expect(find.byKey(const ValueKey('pay-check')), findsOneWidget);
+      expect(find.text('pay-1'), findsOneWidget);
     });
 
-    testWidgets('«تحقق الآن» يؤكد الدفع ويحدّث الحالة', (tester) async {
-      final (edge, _) = await pump(
-        tester,
-        status: _status(),
-        confirmPaid: true,
-      );
-      await tester.tap(find.byKey(const ValueKey('pay-button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('pay-check')));
-      await tester.pumpAndSettle();
+    testWidgets('نجاح يؤكده الخادم يغلق الشاشة', (tester) async {
+      final edge = await pump(tester, status: _status(), confirmPaid: true);
+      await tapKey(tester, 'pay-button');
+      await tapKey(tester, 'fake-succeeded');
 
       expect(edge.calls.map((c) => c.$1), [
         'create-payment',
         'confirm-payment',
       ]);
+      expect(find.byType(PaymentScreen), findsNothing);
       expect(find.text('تم الدفع. شكرًا لك.'), findsOneWidget);
+    });
+
+    testWidgets('نجاح لا يؤكده الخادم لا يعد دفعًا', (tester) async {
+      await pump(tester, status: _status());
+      await tapKey(tester, 'pay-button');
+      await tapKey(tester, 'fake-succeeded');
+
+      expect(find.byType(PaymentScreen), findsOneWidget);
+      expect(find.text('تم الدفع. شكرًا لك.'), findsNothing);
+      expect(find.byKey(const ValueKey('payment-verify')), findsOneWidget);
+      // المعرف نفسه حتى لا يُخصم مرتين.
+      expect(find.text('pay-1'), findsOneWidget);
+    });
+
+    testWidgets('الرفض يبدأ محاولة بمعرف جديد', (tester) async {
+      await pump(tester, status: _status());
+      await tapKey(tester, 'pay-button');
+      await tapKey(tester, 'fake-declined');
+
+      expect(find.textContaining('لم تتم عملية الدفع'), findsOneWidget);
+      expect(find.text('pay-2'), findsOneWidget);
+    });
+
+    testWidgets('الإلغاء لا يسأل الخادم، والخروج يبقي زر التحقق', (
+      tester,
+    ) async {
+      final edge = await pump(tester, status: _status());
+      await tapKey(tester, 'pay-button');
+      await tapKey(tester, 'fake-canceled');
+      expect(edge.calls.map((c) => c.$1), ['create-payment']);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('pay-check')), findsOneWidget);
     });
 
     testWidgets('اشتراك ساري: يعرض الانتهاء ويعرض زر التجديد', (tester) async {
@@ -219,5 +274,35 @@ void main() {
       expect(find.textContaining('مدفوع حتى 5/1/2099'), findsOneWidget);
       expect(find.text('تجديد الاشتراك (23 ريالًا)'), findsOneWidget);
     });
+  });
+}
+
+void _moyasarFormTests() {
+  testWidgets('نموذج ميسر يعرض حقول البطاقة بالعربية وبالمبلغ', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: ListView(
+            children: [
+              MoyasarPaymentForm(
+                checkout: const InAppCheckout(
+                  paymentId: '7b0e4f3a-1111-4222-8333-944455556666',
+                  amountHalalas: 2300,
+                  publishableKey: 'pk_test_fake',
+                ),
+                onOutcome: (_) {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CreditCard), findsOneWidget);
+    expect(find.text('الاسم على البطاقة'), findsWidgets);
+    expect(find.text('23.00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

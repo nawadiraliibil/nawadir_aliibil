@@ -43,24 +43,26 @@ class ListingPaymentStatus {
   bool get visible => enforced || paidUntil != null;
 }
 
-/// نتيجة `create-payment`: رابط صفحة الدفع المستضافة لدى ميسر.
-class PaymentCheckout {
-  const PaymentCheckout({
+/// نتيجة `create-payment` للدفع داخل التطبيق (العقد 1.9.0).
+class InAppCheckout {
+  const InAppCheckout({
     required this.paymentId,
     required this.amountHalalas,
-    required this.checkoutUrl,
+    required this.publishableKey,
   });
 
-  factory PaymentCheckout.fromJson(Map<String, dynamic> json) =>
-      PaymentCheckout(
-        paymentId: json['payment_id'] as String,
-        amountHalalas: (json['amount_halalas'] as num).toInt(),
-        checkoutUrl: Uri.parse(json['checkout_url'] as String),
-      );
+  factory InAppCheckout.fromJson(Map<String, dynamic> json) => InAppCheckout(
+    paymentId: json['payment_id'] as String,
+    amountHalalas: (json['amount_halalas'] as num).toInt(),
+    publishableKey: json['publishable_key'] as String,
+  );
 
+  /// معرف صف الدفعة عندنا، ويُرسل إلى ميسر `given_id` فيصير معرف الدفعة هناك.
   final String paymentId;
   final int amountHalalas;
-  final Uri checkoutUrl;
+
+  /// المفتاح العام `pk_…`.
+  final String publishableKey;
 }
 
 /// نتيجة `confirm-payment`.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nawadir_aliibil/core/errors/app_error.dart';
@@ -78,6 +80,42 @@ void main() {
     final item = c.read(mediaControllerProvider).items.single;
     expect(item.stage, MediaStage.ready);
     expect(backend.calls, ['add', 'upload:media-1', 'finalize:media-1']);
+  });
+
+  test('ترفع ثلاث صور معًا مع بقاء ترتيب الاختيار', () async {
+    final (c, backend) = await _setup();
+    final gate = backend.uploadGate = Completer<void>();
+    final ctl = c.read(mediaControllerProvider.notifier);
+
+    ctl.addPicked([for (var i = 0; i < 5; i++) _img(i)]);
+    await _settle(c);
+    expect(backend.calls.where((e) => e.startsWith('upload')), hasLength(3));
+
+    gate.complete();
+    await _settle(c);
+    final items = c.read(mediaControllerProvider).items;
+    expect(items.every((i) => i.stage == MediaStage.ready), isTrue);
+    expect(
+      [for (final i in items) i.mediaId],
+      [for (var i = 1; i <= 5; i++) 'media-$i'],
+    );
+  });
+
+  test('حذف صورة أثناء تسجيلها لا يوقف الطابور', () async {
+    final (c, backend) = await _setup();
+    final gate = backend.addGate = Completer<void>();
+    final ctl = c.read(mediaControllerProvider.notifier);
+
+    ctl.addPicked([_img(1), _img(2)]);
+    await _settle(c);
+    await ctl.remove(c.read(mediaControllerProvider).items.first.key);
+    gate.complete();
+    await _settle(c);
+
+    final item = c.read(mediaControllerProvider).items.single;
+    expect(item.stage, MediaStage.ready);
+    expect(backend.calls, contains('remove:media-1'));
+    expect(backend.calls, isNot(contains('upload:media-1')));
   });
 
   test('الملفات غير الصالحة تُرفض محليًا ولا تصل إلى الخادم', () async {

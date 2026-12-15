@@ -168,10 +168,10 @@ class PlatformPhotoSource implements PhotoSource {
 
   final ImagePicker _picker;
 
-  // إعادة ترميز بجودة 90 وحد للعرض: تقلل الحجم، وتحول HEIC إلى JPEG على الجهاز
-  // (TEAM-DEC-011 البند 5) قبل أن يصل إلى فحص الخادم.
-  static const _quality = 90;
-  static const _maxSide = 2560.0;
+  // إعادة ترميز بجودة 80 وأطول ضلع 1920: تكفي لعرض الإعلان وتصغّر الملف ليسرع
+  // رفعه، وتحول HEIC إلى JPEG على الجهاز (TEAM-DEC-011 البند 5) قبل فحص الخادم.
+  static const _quality = 80;
+  static const _maxSide = 1920.0;
 
   @override
   Future<List<PickedImage>> pickFromGallery({required int limit}) async {

@@ -189,6 +189,15 @@ class _MediaSectionState extends ConsumerState<MediaSection> {
                 ),
             ],
           ),
+        if (state.anyBusy) ...[
+          const SizedBox(height: 12),
+          LinearProgressIndicator(value: state.readyCount / state.items.length),
+          const SizedBox(height: 4),
+          Text(
+            'اكتمل ${state.readyCount} من ${state.items.length}',
+            style: theme.textTheme.labelMedium,
+          ),
+        ],
         if (!canAddImages) ...[
           const SizedBox(height: 8),
           const AppNote('بلغت الحد الأقصى من الصور'),

@@ -204,6 +204,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => PostWizardScreen(
           draftId: state.uri.queryParameters['draft'],
           editId: state.uri.queryParameters['edit'],
+          publish: state.uri.queryParameters['publish'] == '1',
         ),
       ),
     ],

@@ -12,8 +12,9 @@ EdgeInvoker edgeInvokerFor(SupabaseClient client) =>
     (name, body) async =>
         (await client.functions.invoke(name, body: body)).data;
 
-/// الدفع الشهري لكل إعلان عبر ميسر (TEAM-DEC-019). التطبيق لا يرى بيانات
-/// البطاقة: يفتح صفحة الدفع المستضافة، ثم يسأل الخادم عن النتيجة.
+/// الدفع الشهري لكل إعلان عبر ميسر (TEAM-DEC-019، TEAM-DEC-021). بيانات البطاقة
+/// تذهب من مكتبة ميسر في التطبيق إلى ميسر مباشرة ولا تمر بخادمنا، والخادم وحده
+/// يقرر نتيجة الدفع.
 class PaymentsRepository {
   PaymentsRepository(this._rpc, this._invoke);
 
@@ -28,13 +29,16 @@ class PaymentsRepository {
     return _parse(res, ListingPaymentStatus.fromJson);
   });
 
-  /// ينشئ فاتورة (أو يعيد حديثة قائمة) ويعيد رابط صفحة الدفع.
-  Future<PaymentCheckout> startCheckout(String listingId) => guardRpc(() async {
-    final res = await _invoke('create-payment', {'listing_id': listingId});
-    return _parse(res, PaymentCheckout.fromJson);
+  /// يبدأ محاولة دفع جديدة ويعيد معرفها ومبلغها والمفتاح العام.
+  Future<InAppCheckout> startCheckout(String listingId) => guardRpc(() async {
+    final res = await _invoke('create-payment', {
+      'listing_id': listingId,
+      'in_app': true,
+    });
+    return _parse(res, InAppCheckout.fromJson);
   });
 
-  /// يسأل الخادم هل دُفعت فاتورة الإعلان المعلقة (عند العودة من صفحة الدفع).
+  /// يسأل الخادم هل دُفعت إحدى دفعات الإعلان المعلقة.
   Future<PaymentConfirmation> confirm(String listingId) => guardRpc(() async {
     final res = await _invoke('confirm-payment', {'listing_id': listingId});
     return _parse(res, PaymentConfirmation.fromJson);

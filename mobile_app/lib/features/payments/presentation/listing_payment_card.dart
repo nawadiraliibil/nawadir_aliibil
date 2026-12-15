@@ -7,15 +7,14 @@ import '../../../core/errors/error_messages.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/app_note.dart';
 import '../../../core/widgets/app_snack.dart';
-import '../../browse/presentation/listing_detail_screen.dart'
-    show externalLauncherProvider;
 import '../../my_listings/application/my_listings_providers.dart';
 import '../application/payments_providers.dart';
+import 'payment_screen.dart';
 
 /// بطاقة الاشتراك الشهري لإعلان في «إعلاناتي» (TEAM-DEC-019).
 ///
-/// تظهر فقط حين يفعّل الدفع في المنصة أو يوجد اشتراك مدفوع. الدفع في صفحة ميسر
-/// المستضافة بالمتصفح؛ عند عودة التطبيق للواجهة نسأل الخادم عن النتيجة.
+/// تظهر فقط حين يفعّل الدفع في المنصة أو يوجد اشتراك مدفوع. الدفع في
+/// [PaymentScreen] داخل التطبيق.
 class ListingPaymentCard extends ConsumerStatefulWidget {
   const ListingPaymentCard({super.key, required this.listingId});
 
@@ -25,52 +24,26 @@ class ListingPaymentCard extends ConsumerStatefulWidget {
   ConsumerState<ListingPaymentCard> createState() => _ListingPaymentCardState();
 }
 
-class _ListingPaymentCardState extends ConsumerState<ListingPaymentCard>
-    with WidgetsBindingObserver {
+class _ListingPaymentCardState extends ConsumerState<ListingPaymentCard> {
   bool _busy = false;
 
-  /// فتحنا صفحة الدفع ولم نتحقق من نتيجتها بعد.
+  /// فتحنا شاشة الدفع وأُغلقت دون تأكيد.
   bool _awaiting = false;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _awaiting && !_busy) {
-      _check(quiet: false);
-    }
-  }
-
   Future<void> _pay() async {
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    try {
-      final checkout = await ref
-          .read(paymentsRepositoryProvider)
-          .startCheckout(widget.listingId);
-      final opened = await ref.read(externalLauncherProvider)(
-        checkout.checkoutUrl,
-      );
-      if (opened) {
-        _awaiting = true;
-      } else {
-        messenger.showApp('تعذّر فتح صفحة الدفع.', kind: AppNoteKind.error);
-      }
-    } on AppError catch (e) {
-      messenger.showApp(errorMessage(e), kind: AppNoteKind.error);
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    final paid = await Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PaymentScreen(listingId: widget.listingId),
+      ),
+    );
+    if (!mounted) return;
+    if (paid ?? false) {
+      setState(() => _awaiting = false);
+      return;
     }
+    // قد يغادر المستخدم أثناء التحقق البنكي بعد خصم المبلغ.
+    setState(() => _awaiting = true);
+    await _check(quiet: true);
   }
 
   /// يسأل الخادم عن نتيجة الدفع. [quiet] يخفي رسالة «لم يصل التأكيد».

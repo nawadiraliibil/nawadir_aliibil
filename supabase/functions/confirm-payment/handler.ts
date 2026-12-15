@@ -1,11 +1,11 @@
 // confirm-payment — MOBILE-PAY-20261207 (TEAM-DEC-019)
 // يستدعيها التطبيق بجلسة المالك حين يعود من صفحة الدفع: POST { "listing_id": "<uuid>" }.
-// تتحقق من فواتير الإعلان المعلقة لدى ميسر، فإن دفعت تمدد الاشتراك. شبكة أمان بجانب
+// تتحقق من دفعات الإعلان المعلقة (فواتير أو دفعات داخل التطبيق) لدى ميسر، فإن دفعت تمدد الاشتراك. شبكة أمان بجانب
 // ويبهوك ميسر (المسار الأساسي)؛ كلاهما يمر بالدالة نفسها فلا يمدد مرتين.
 //
 // الرد: 200 { paid: boolean, paid_until: string | null } | { code, details }.
 import { type MoyasarConfig, MoyasarError } from "../_shared/moyasar.ts";
-import { settleInvoice } from "../_shared/settle.ts";
+import { settleInvoice, settlePayment } from "../_shared/settle.ts";
 import { fail, json, type Rpc, rpcFailure, UUID } from "../_shared/http.ts";
 
 export interface Deps {
@@ -16,7 +16,7 @@ export interface Deps {
   rpc: Rpc;
 }
 
-const MAX_INVOICES = 3;
+const MAX_PENDING = 5;
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== "POST") return fail(405, "METHOD_NOT_ALLOWED");
@@ -42,11 +42,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   const pending = await deps.rpc("list_pending_payments", { p_user: userId, p_listing_id: listingId });
   if (pending.error) return rpcFailure(pending.error);
-  const invoices = (pending.data as { invoice_id: string }[]).slice(0, MAX_INVOICES);
+  const payments = (pending.data as { payment_id: string; invoice_id: string | null }[])
+    .slice(0, MAX_PENDING);
 
   const cfg: MoyasarConfig = { secretKey, fetch: deps.fetch };
   const store = {
-    complete: async (a: { invoiceId: string; paymentId: string; amount: number; currency: string }) => {
+    complete: async (a: { invoiceId: string | null; paymentId: string; amount: number; currency: string }) => {
       const r = await deps.rpc("complete_listing_payment", {
         p_invoice_id: a.invoiceId,
         p_moyasar_payment_id: a.paymentId,
@@ -57,9 +58,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     },
   };
 
-  for (const { invoice_id } of invoices) {
+  for (const { payment_id, invoice_id } of payments) {
     try {
-      const result = await settleInvoice(cfg, store, invoice_id);
+      const result = invoice_id
+        ? await settleInvoice(cfg, store, invoice_id)
+        : await settlePayment(cfg, store, payment_id);
       if (result.paid) {
         const paidUntil = (result.data as { paid_until?: string } | null)?.paid_until ?? null;
         return json(200, { paid: true, paid_until: paidUntil });

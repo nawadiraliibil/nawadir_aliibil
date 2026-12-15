@@ -3657,7 +3657,7 @@ export type Database = {
         Returns: undefined
       }
       begin_listing_payment: {
-        Args: { p_listing_id: string; p_user: string }
+        Args: { p_direct?: boolean; p_listing_id: string; p_user: string }
         Returns: Json
       }
       block_user: { Args: { p_user_id: string }; Returns: Json }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/errors/app_error.dart';
+import '../../my_listings/application/my_listings_providers.dart';
 import '../data/draft_form.dart';
 import '../data/listing_repository.dart';
 
@@ -27,6 +28,7 @@ class PostState {
     this.error,
     this.submitted = false,
     this.prefill = const {},
+    this.isDraft = true,
   });
 
   /// ما يراه المستخدم الآن.
@@ -40,6 +42,10 @@ class PostState {
   final PostStep step;
   final bool busy;
   final AppError? error;
+
+  /// هل الإعلان مسودة لم تُنشر بعد؟ الدفع يشترط لنشر المسودة فقط، لا لتعديل
+  /// المنشور.
+  final bool isDraft;
 
   /// نُشر الإعلان مباشرة (D11).
   final bool submitted;
@@ -80,6 +86,7 @@ class PostState {
     error: clearError ? null : (error ?? this.error),
     submitted: submitted ?? this.submitted,
     prefill: prefill ?? this.prefill,
+    isDraft: isDraft,
   );
 }
 
@@ -142,7 +149,7 @@ class PostController extends Notifier<PostState> {
   }
 
   /// يستأنف مسودة محفوظة: يملأ النموذج من الخادم ويبدأ من أول خطوة بعد نوع العرض.
-  void resume(OwnerListing listing) {
+  void resume(OwnerListing listing, {PostStep step = PostStep.details}) {
     state = PostState(
       // مسودة بلا نوع عرض تبدأ بالنوع الافتراضي.
       form: listing.form.offerType == null
@@ -150,7 +157,8 @@ class PostController extends Notifier<PostState> {
           : listing.form,
       saved: listing.form,
       listingId: listing.id,
-      step: PostStep.details,
+      step: step,
+      isDraft: listing.status == 'DRAFT',
     );
   }
 
@@ -201,6 +209,7 @@ class PostController extends Notifier<PostState> {
     try {
       await ref.read(listingRepositoryProvider).submit(id, _submitRequestId);
       state = state.copyWith(busy: false, submitted: true);
+      ref.invalidate(myListingsProvider);
       return true;
     } on AppError catch (e) {
       state = state.copyWith(busy: false, error: e);

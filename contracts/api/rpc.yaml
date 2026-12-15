@@ -10,7 +10,7 @@
 # الأخطاء: الرمز في message والتفاصيل JSON في details بحالة SQL ‏P0001؛
 # انظر api/errors.json. الرد jsonb ما لم يذكر غير ذلك.
 
-version: "1.8.0"
+version: "1.9.0"
 functions:
   accept_policies:
     description: "تسجيل موافقة صاحب الجلسة على نصوص سارية. تكرار الطلب لا يغير تاريخ الموافقة."
@@ -444,9 +444,9 @@ functions:
     requirement: "TEAM-DEC-019"
     since: "1.7.0"
   begin_listing_payment:
-    description: "service_role فقط: يبدأ دفعة اشتراك لإعلان المالك أو يعيد دفعة حديثة قائمة. حد 10 دفعات/ساعة للمستخدم."
+    description: "service_role فقط: يبدأ دفعة اشتراك لإعلان المالك؛ وفي مسار الفاتورة (p_direct=false) يعيد دفعة حديثة قائمة. حد 10 دفعات/ساعة للمستخدم."
     access: "service"
-    arguments: "p_user uuid, p_listing_id uuid"
+    arguments: "p_user uuid, p_listing_id uuid, p_direct boolean DEFAULT false"
     returns: "jsonb"
     errors: [NOT_FOUND, INVALID_STATE, ACCOUNT_SUSPENDED, RATE_LIMITED]
     idempotency: "دفعة حديثة (أقل من 30 دقيقة) بفاتورة قائمة تعاد ولا تنشأ فاتورة ثانية."
@@ -664,7 +664,7 @@ functions:
     requirement: "TEAM-DEC-017"
     since: "1.6.0"
   list_pending_payments:
-    description: "service_role فقط: دفعات المالك المعلقة لإعلان (آخر 7 أيام) بمعرفات فواتيرها."
+    description: "service_role فقط: دفعات المالك المعلقة لإعلان (آخر 7 أيام)؛ invoice_id فارغ للدفع داخل التطبيق."
     access: "service"
     arguments: "p_user uuid, p_listing_id uuid"
     returns: "jsonb"

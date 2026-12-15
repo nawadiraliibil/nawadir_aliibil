@@ -1,10 +1,10 @@
 -- MOBILE-PAY-20261207 — الترحيل 30 listing_payments (TEAM-DEC-019، INT-012)
--- لم يُشغَّل بعد: لا Docker ولا Supabase CLI في بيئة الكتابة. شغّله بـ`supabase test db` قبل الدفع.
+-- يُشغَّل بـ`supabase test db`، أو على قاعدة فيها بيانات داخل معاملة تُلغى.
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(31);
 
 insert into auth.users (id, instance_id, aud, role, phone) values
   ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '966599990011'),
@@ -22,7 +22,9 @@ $$;
 -- الإعدادات الافتراضية: 23 ريالًا، 30 يومًا، الإنفاذ مغلق.
 select is((select amount_halalas from public.payment_settings), 2300, 'المبلغ الافتراضي 2300 هللة = 23 ريالًا');
 select is((select period_days from public.payment_settings), 30, 'مدة الاشتراك الافتراضية 30 يومًا');
-select is((select enforce_payment from public.payment_settings), false, 'الإنفاذ مغلق افتراضيًا');
+select col_default_is('public', 'payment_settings', 'enforce_payment', 'false', 'الإنفاذ مغلق افتراضيًا');
+-- قد يكون الإنفاذ مشغّلًا في القاعدة التي يُشغَّل عليها الاختبار؛ المعاملة تُلغى.
+update public.payment_settings set enforce_payment = false;
 select is(private.payment_required('00000000-0000-0000-0000-0000000000a1'), false, 'لا يمنع النشر والإنفاذ مغلق');
 
 -- حالة الدفع للمالك.
@@ -41,7 +43,7 @@ reset role;
 select is(
   (public.begin_listing_payment('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1') ->> 'amount_halalas'),
   '2300', 'تبدأ دفعة بـ2300 هللة');
-select is((select count(*)::integer from public.listing_payments), 1, 'صف دفعة واحد');
+select is((select count(*)::integer from public.listing_payments where listing_id = '00000000-0000-0000-0000-0000000000a1'), 1, 'صف دفعة واحد');
 select throws_ok(
   $$select public.begin_listing_payment('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000a1')$$,
   'P0001', 'NOT_FOUND', 'غير المالك لا يبدأ دفعة');
@@ -50,11 +52,11 @@ select throws_ok(
   'P0001', 'INVALID_STATE', 'المخفي لا يدفع عنه');
 
 select public.attach_payment_invoice(
-  (select id from public.listing_payments limit 1), 'inv_test_1', 'https://checkout.moyasar.com/invoices/inv_test_1');
+  (select id from public.listing_payments where listing_id = '00000000-0000-0000-0000-0000000000a1'), 'inv_test_1', 'https://checkout.moyasar.com/invoices/inv_test_1');
 select is(
   (public.begin_listing_payment('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1') ->> 'reused')::boolean,
   true, 'دفعة حديثة بفاتورة تعاد ولا تنشأ ثانية');
-select is((select count(*)::integer from public.listing_payments), 1, 'لا صف مكرر');
+select is((select count(*)::integer from public.listing_payments where listing_id = '00000000-0000-0000-0000-0000000000a1'), 1, 'لا صف مكرر');
 select is(
   jsonb_array_length(public.list_pending_payments('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1')),
   1, 'دفعة معلقة واحدة بفاتورتها');
@@ -63,12 +65,12 @@ select is(
 select throws_ok(
   $$select public.complete_listing_payment('inv_test_1', 'pm_1', 100, 'SAR')$$,
   'P0001', 'VALIDATION_FAILED', 'مبلغ مختلف عن المطلوب يرفض');
-select is((select status from public.listing_payments limit 1), 'INITIATED', 'الرفض لا يغير الحالة');
+select is((select status from public.listing_payments where listing_id = '00000000-0000-0000-0000-0000000000a1'), 'INITIATED', 'الرفض لا يغير الحالة');
 
 select is(
   (public.complete_listing_payment('inv_test_1', 'pm_1', 2300, 'SAR') ->> 'already_paid')::boolean,
   false, 'التأكيد الأول يمدد');
-select is((select status from public.listing_payments limit 1), 'PAID', 'الدفعة PAID');
+select is((select status from public.listing_payments where listing_id = '00000000-0000-0000-0000-0000000000a1'), 'PAID', 'الدفعة PAID');
 select ok(
   (select paid_until from public.listing_subscriptions
     where listing_id = '00000000-0000-0000-0000-0000000000a1') > now() + interval '29 days',
@@ -86,8 +88,31 @@ select ok(
 -- الإنفاذ: يمنع الاشتراك المنتهي، ويسمح الساري.
 update public.payment_settings set enforce_payment = true;
 select is(private.payment_required('00000000-0000-0000-0000-0000000000a1'), false, 'اشتراك ساري: لا يمنع النشر');
-update public.listing_subscriptions set paid_until = now() - interval '1 day';
+update public.listing_subscriptions set paid_until = now() - interval '1 day'
+  where listing_id = '00000000-0000-0000-0000-0000000000a1';
 select is(private.payment_required('00000000-0000-0000-0000-0000000000a1'), true, 'اشتراك منتهٍ والإنفاذ مفعل: يمنع النشر');
+
+-- الدفع داخل التطبيق (MOBILE-PAY-INAPP-20261212): صف جديد بلا فاتورة، ومعرف ميسر = معرف الصف.
+create temp table direct_payment as
+  select public.begin_listing_payment(
+    '00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1', true) as r;
+select is((select (r ->> 'reused')::boolean from direct_payment), false, 'الدفع المباشر لا يعيد صفًا قديمًا');
+select is((select r ->> 'checkout_url' from direct_payment), null, 'بلا رابط دفع');
+select is(
+  jsonb_array_length(public.list_pending_payments('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1')),
+  1, 'الدفعة المباشرة معلقة');
+select throws_ok(
+  format($$select public.complete_listing_payment(null, %L, 100, 'SAR')$$, (select r ->> 'payment_id' from direct_payment)),
+  'P0001', 'VALIDATION_FAILED', 'مبلغ مختلف يرفض في الدفع المباشر');
+select throws_ok(
+  $$select public.complete_listing_payment(null, 'not-ours', 2300, 'SAR')$$,
+  'P0001', 'NOT_FOUND', 'معرف ليس لنا يرفض');
+select is(
+  (public.complete_listing_payment(null, (select r ->> 'payment_id' from direct_payment), 2300, 'SAR') ->> 'already_paid')::boolean,
+  false, 'الدفع المباشر يمدد');
+select is(
+  (public.complete_listing_payment(null, (select r ->> 'payment_id' from direct_payment), 2300, 'SAR') ->> 'already_paid')::boolean,
+  true, 'وإعادته لا تمدد ثانية');
 
 select * from finish();
 rollback;

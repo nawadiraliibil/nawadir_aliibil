@@ -15,6 +15,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../payments/presentation/listing_payment_card.dart';
 import '../application/my_listings_providers.dart';
 import '../data/my_listing.dart';
+import 'draft_overview.dart';
 import 'my_listings_screen.dart';
 
 /// إعلان واحد من إعلاناتي (E03–E09): الحالة والسبب والإجراءات المتاحة فعلًا.
@@ -114,6 +115,15 @@ class _Body extends ConsumerWidget {
     final bump = listing.nextBumpAt;
     final bumpLater = bump != null && bump.isAfter(DateTime.now());
 
+    if (status == 'DRAFT') {
+      return DraftOverview(
+        listing: listing,
+        title: title,
+        offerLine: _offerLine,
+        onDeleted: onBack,
+      );
+    }
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
@@ -149,7 +159,7 @@ class _Body extends ConsumerWidget {
           ),
         ..._info(status, bumpLater ? bump : null),
         // الاشتراك الشهري (TEAM-DEC-019): تظهر فقط حين يفعّل الدفع في المنصة.
-        if (status == 'DRAFT' || status == 'PUBLISHED' || status == 'ARCHIVED')
+        if (status == 'PUBLISHED' || status == 'ARCHIVED')
           ListingPaymentCard(listingId: listing.listingId),
         ..._actions(context, ref, bumpLater ? bump : null),
       ],
@@ -263,11 +273,6 @@ class _Body extends ConsumerWidget {
           onTap: () => context.push(Routes.listing(listing.listingId)),
         ),
       ],
-      if (listing.canResume)
-        FilledButton(
-          onPressed: () => resumeListingDraft(context, ref, listing),
-          child: const Text('متابعة التحرير'),
-        ),
       if (listing.canEdit && status == 'REJECTED')
         FilledButton(
           onPressed: () => editListing(context, ref, listing),

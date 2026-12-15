@@ -24,13 +24,21 @@ enum _LeaveChoice { save, keepEditing, discard }
 /// «إعلان جديد»: معالج بخطوات داخل مسار واحد. الحالة في [postControllerProvider]
 /// وتُتلف عند الإغلاق، والمسودة المحفوظة تبقى في الخادم.
 class PostWizardScreen extends ConsumerWidget {
-  const PostWizardScreen({super.key, this.draftId, this.editId});
+  const PostWizardScreen({
+    super.key,
+    this.draftId,
+    this.editId,
+    this.publish = false,
+  });
 
   /// مسودة محفوظة تُستأنف (قراءة مباشرة).
   final String? draftId;
 
   /// إعلان منشور أو مرفوض يُعدَّل بمسودة جديدة (`start_listing_edit`).
   final String? editId;
+
+  /// مع [draftId]: يفتح صفحة النشر ويبدأ النشر فورًا (زر صفحة المسودة).
+  final bool publish;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -56,7 +64,7 @@ class PostWizardScreen extends ConsumerWidget {
         ),
       ),
       data: (_) => draftId != null || editId != null
-          ? _ResumeLoader(draftId: draftId, editId: editId)
+          ? _ResumeLoader(draftId: draftId, editId: editId, publish: publish)
           : const _Wizard(),
     );
   }
@@ -66,7 +74,9 @@ void _close(BuildContext context) =>
     context.canPop() ? context.pop() : context.go(Routes.home);
 
 class _Wizard extends ConsumerWidget {
-  const _Wizard();
+  const _Wizard({this.publish = false});
+
+  final bool publish;
 
   static const _titles = {
     PostStep.details: 'بيانات الإعلان',
@@ -156,7 +166,10 @@ class _Wizard extends ConsumerWidget {
   Widget _stepView(PostStep step, Future<void> Function() saveDraft) =>
       switch (step) {
         PostStep.details => DetailsStep(onSaveDraft: saveDraft),
-        PostStep.finish => FinishStep(onSaveDraft: saveDraft),
+        PostStep.finish => FinishStep(
+          onSaveDraft: saveDraft,
+          autoPublish: publish,
+        ),
       };
 }
 
@@ -209,10 +222,11 @@ class _LeaveSheet extends StatelessWidget {
 
 /// يحمّل مسودة من الخادم إلى المعالج قبل عرضه. يبقي المتحكمين حيين أثناء التحميل.
 class _ResumeLoader extends ConsumerStatefulWidget {
-  const _ResumeLoader({this.draftId, this.editId});
+  const _ResumeLoader({this.draftId, this.editId, this.publish = false});
 
   final String? draftId;
   final String? editId;
+  final bool publish;
 
   @override
   ConsumerState<_ResumeLoader> createState() => _ResumeLoaderState();
@@ -236,7 +250,12 @@ class _ResumeLoaderState extends ConsumerState<_ResumeLoader> {
           ? await repo.loadDraft(widget.draftId!)
           : await repo.startEdit(widget.editId!);
       if (!mounted) return;
-      ref.read(postControllerProvider.notifier).resume(listing);
+      ref
+          .read(postControllerProvider.notifier)
+          .resume(
+            listing,
+            step: widget.publish ? PostStep.finish : PostStep.details,
+          );
       ref.read(mediaControllerProvider.notifier).preload(listing.media);
       setState(() => _ready = true);
     } on AppError catch (e) {
@@ -249,7 +268,7 @@ class _ResumeLoaderState extends ConsumerState<_ResumeLoader> {
     // بقاء الحالة حية بين التحميل وعرض المعالج.
     ref.watch(postControllerProvider.select((_) => 0));
     ref.watch(mediaControllerProvider.select((_) => 0));
-    if (_ready) return const _Wizard();
+    if (_ready) return _Wizard(publish: widget.publish);
     return Scaffold(
       appBar: AppBar(
         title: const Text('إعلان جديد'),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:nawadir_aliibil/features/listing/data/media_backend.dart';
@@ -47,6 +48,10 @@ class FakeMediaBackend implements MediaBackend {
   /// معرفات تُرفض بعد الفحص مع السبب.
   final rejectedWith = <String, String>{};
 
+  /// إن ضُبطا، ينتظر التسجيل أو الرفع اكتمالهما.
+  Completer<void>? addGate;
+  Completer<void>? uploadGate;
+
   Object? arrangeFailure;
   List<String>? lastArrangedIds;
   String? lastCoverId;
@@ -65,6 +70,7 @@ class FakeMediaBackend implements MediaBackend {
     kinds.add(kind);
     final id = 'media-${++_n}';
     _sizes[id] = sizeBytes;
+    await addGate?.future;
     return MediaSlot(
       mediaId: id,
       bucket: kind == 'VIDEO' ? 'listing-videos' : 'listing-images',
@@ -80,6 +86,7 @@ class FakeMediaBackend implements MediaBackend {
   }) async {
     calls.add('upload:${slot.mediaId}');
     if (uploadFailures.isNotEmpty) throw uploadFailures.removeAt(0);
+    await uploadGate?.future;
   }
 
   @override

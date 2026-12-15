@@ -215,3 +215,65 @@ test("confirm-payment: يؤكد الفاتورة المدفوعة ويعيد م�
   const no = await confirm(post({ listing_id: LISTING }, { Authorization: "Bearer ok" }), unpaid.deps);
   assert.deepEqual(await no.json(), { paid: false, paid_until: null });
 });
+
+const DIRECT = "7b0e4f3a-1111-4222-8333-944455556666";
+const directPayment = (over: Record<string, unknown> = {}) =>
+  Response.json({ id: DIRECT, status: "paid", amount: 2300, currency: "SAR", invoice_id: null, ...over });
+const directPending: RpcResult = { data: [{ payment_id: DIRECT, invoice_id: null }], error: null };
+const inApp = () => post({ listing_id: LISTING, in_app: true }, { Authorization: "Bearer ok" });
+
+test("create-payment داخل التطبيق: يعيد المفتاح العام دون فاتورة", async () => {
+  const { fake, deps } = setup();
+  const env = { ...deps, env: (n: string) => ({ ...ENV, MOYASAR_PUBLISHABLE_KEY: "pk_test_fake" })[n] };
+  const res = await create(inApp(), env);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), {
+    payment_id: "pay_1",
+    amount_halalas: 2300,
+    publishable_key: "pk_test_fake",
+  });
+  assert.equal(fake.rpcCalls[0].args.p_direct, true);
+  assert.equal(fake.fetchCalls.length, 0);
+});
+
+test("create-payment داخل التطبيق: بلا مفتاح عام أو بمفتاح سري مكانه يرفض", async () => {
+  for (const key of [undefined, "sk_test_fake"]) {
+    const { fake, deps } = setup();
+    const env = { ...deps, env: (n: string) => ({ ...ENV, MOYASAR_PUBLISHABLE_KEY: key })[n] };
+    const res = await create(inApp(), env);
+    assert.equal(res.status, 500);
+    assert.equal(fake.rpcCalls.length, 0);
+    assert.equal((await res.text()).includes("sk_test"), false);
+  }
+});
+
+test("confirm-payment: دفعة داخل التطبيق تؤكد بلا فاتورة، و404 يعني لم تدفع", async () => {
+  const paid = setup({ rpc: { list_pending_payments: directPending }, moyasar: () => directPayment() });
+  const ok = await confirm(post({ listing_id: LISTING }, { Authorization: "Bearer ok" }), paid.deps);
+  assert.equal((await ok.json()).paid, true);
+  assert.equal(paid.fake.fetchCalls[0].url, `https://api.moyasar.com/v1/payments/${DIRECT}`);
+  assert.deepEqual(paid.fake.rpcCalls.at(-1)?.args, {
+    p_invoice_id: null,
+    p_moyasar_payment_id: DIRECT,
+    p_amount: 2300,
+    p_currency: "SAR",
+  });
+
+  for (const moyasar of [() => new Response("{}", { status: 404 }), () => directPayment({ status: "failed" })]) {
+    const unpaid = setup({ rpc: { list_pending_payments: directPending }, moyasar });
+    const no = await confirm(post({ listing_id: LISTING }, { Authorization: "Bearer ok" }), unpaid.deps);
+    assert.deepEqual(await no.json(), { paid: false, paid_until: null });
+    assert.equal(unpaid.fake.rpcCalls.some((c) => c.fn === "complete_listing_payment"), false);
+  }
+});
+
+test("webhook: دفعة داخل التطبيق تؤكد بما يعيده ميسر", async () => {
+  const { fake, deps } = setup({ moyasar: () => directPayment() });
+  const res = await webhook(
+    post({ type: "payment_paid", secret_token: "whsec-fake", data: { id: DIRECT, amount: 1 } }),
+    deps,
+  );
+  assert.equal(res.status, 200);
+  assert.equal(fake.rpcCalls[0].args.p_invoice_id, null);
+  assert.equal(fake.rpcCalls[0].args.p_amount, 2300);
+});

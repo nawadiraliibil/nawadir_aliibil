@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nawadir_aliibil/core/widgets/app_badge.dart';
+import 'package:nawadir_aliibil/features/payments/application/payments_providers.dart';
 
 import '../../helpers/fake_auth_backend.dart';
 import '../../helpers/fake_media.dart';
@@ -33,6 +35,7 @@ Future<void> _open(
   FakeRpc? rpc,
   double scale = 1,
   Size size = const Size(800, 2400),
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -47,6 +50,7 @@ Future<void> _open(
       'my_listings': [row],
     }),
     media: FakeMediaBackend(),
+    extraOverrides: overrides,
   );
   await tester.tap(find.bySemanticsLabel('حسابي'));
   await tester.pumpAndSettle();
@@ -168,7 +172,8 @@ void main() {
       },
     });
     await _open(tester, _row('d', status: 'DRAFT'), rpc: rpc);
-    expect(find.text('متابعة التحرير'), findsOneWidget);
+    expect(find.text('متابعة ونشر الإعلان'), findsOneWidget);
+    expect(find.text('تعديل'), findsOneWidget);
     await tester.tap(find.text('حذف'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'حذف'));
@@ -178,7 +183,31 @@ void main() {
     ]);
   });
 
-  for (final status in ['REJECTED', 'PUBLISHED', 'HIDDEN']) {
+  testWidgets('مسودة والدفع مفعّل: الرسوم وزر الدفع والنشر', (tester) async {
+    final rpc = FakeRpc({
+      'get_my_account': (_) => fixture('account-ready'),
+      'get_listing_payment_status': (_) => {
+        'listing_id': 'd',
+        'enforced': true,
+        'amount_halalas': 2300,
+        'currency': 'SAR',
+        'period_days': 30,
+        'paid_until': null,
+        'active': false,
+        'can_pay': true,
+      },
+    });
+    await _open(
+      tester,
+      _row('d', status: 'DRAFT'),
+      rpc: rpc,
+      overrides: [edgeInvokerProvider.overrideWithValue((_, _) async => null)],
+    );
+    expect(find.text('رسوم نشر الإعلان'), findsOneWidget);
+    expect(find.text('ادفع 23 ريالًا وانشر'), findsOneWidget);
+  });
+
+  for (final status in ['DRAFT', 'REJECTED', 'PUBLISHED', 'HIDDEN']) {
     testWidgets('لا فيض عند 320 وتكبير ×2 ($status)', (tester) async {
       await _open(
         tester,

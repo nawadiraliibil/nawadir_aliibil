@@ -1,0 +1,6 @@
+{
+  "SUPABASE_URL": "https://<project-ref>.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "<publishable-or-anon-key>",
+  "APP_ENV": "dev",
+  "SHARE_BASE_URL": ""
+}

@@ -5,8 +5,13 @@
 //
 // الرد: 200 { payment_id, amount_halalas, checkout_url } | { code, details } برموز العقد.
 //
+// الدفع داخل التطبيق (MOBILE-PAY-INAPP-20261212): POST { "listing_id", "in_app": true }.
+// لا فاتورة؛ الرد { payment_id, amount_halalas, publishable_key }، ويدفع التطبيق لدى ميسر
+// مباشرة بـgiven_id = payment_id، فلا تمر بيانات البطاقة بنا.
+//
 // الأسرار (supabase secrets set):
 //   MOYASAR_SECRET_KEY   المفتاح السري sk_test_… أو sk_live_…
+//   MOYASAR_PUBLISHABLE_KEY  المفتاح العام pk_test_… أو pk_live_… (للدفع داخل التطبيق)
 //   PAYMENT_RETURN_URL   اختياري؛ https لصفحة العودة بعد الدفع (الافتراضي https://nawaderalibil.com/)
 import { createInvoice, type MoyasarConfig, MoyasarError } from "../_shared/moyasar.ts";
 import { fail, json, type Rpc, rpcFailure, UUID } from "../_shared/http.ts";
@@ -30,8 +35,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!authorization) return fail(401, "AUTH_REQUIRED");
 
   let listingId: unknown;
+  let inApp = false;
   try {
-    listingId = (await req.json())?.listing_id;
+    const body = await req.json();
+    listingId = body?.listing_id;
+    inApp = body?.in_app === true;
   } catch {
     return fail(400, "VALIDATION_FAILED", { fields: ["listing_id"] });
   }
@@ -45,16 +53,34 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return fail(500, "INTERNAL_ERROR", { reason: "payments_not_configured" });
   }
 
+  // البادئة تمنع إرسال المفتاح السري للتطبيق إن وضع مكان العام بالخطأ.
+  const publishableKey = deps.env("MOYASAR_PUBLISHABLE_KEY");
+  if (inApp && !publishableKey?.startsWith("pk_")) {
+    deps.log("create-payment: MOYASAR_PUBLISHABLE_KEY غير مضبوط");
+    return fail(500, "INTERNAL_ERROR", { reason: "payments_not_configured" });
+  }
+
   const userId = await deps.authenticate(authorization);
   if (!userId) return fail(401, "AUTH_REQUIRED");
 
-  const begun = await deps.rpc("begin_listing_payment", { p_user: userId, p_listing_id: listingId });
+  const begun = await deps.rpc("begin_listing_payment", {
+    p_user: userId,
+    p_listing_id: listingId,
+    ...(inApp ? { p_direct: true } : {}),
+  });
   if (begun.error) return rpcFailure(begun.error);
   const payment = begun.data as {
     payment_id: string;
     amount_halalas: number;
     checkout_url: string | null;
   };
+  if (inApp) {
+    return json(200, {
+      payment_id: payment.payment_id,
+      amount_halalas: payment.amount_halalas,
+      publishable_key: publishableKey,
+    });
+  }
   if (payment.checkout_url) {
     return json(200, {
       payment_id: payment.payment_id,

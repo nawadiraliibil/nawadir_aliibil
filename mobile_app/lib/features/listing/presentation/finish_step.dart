@@ -6,10 +6,14 @@ import '../../../app/router/routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_shapes.dart';
 import '../../../core/errors/app_error.dart';
+import '../../../core/format/money.dart';
 import '../../../core/settings/settings_repository.dart';
 import '../../../core/widgets/app_note.dart';
 import '../../../core/widgets/section_title.dart';
 import '../../account/application/account_providers.dart';
+import '../../payments/application/payments_providers.dart';
+import '../../payments/presentation/publish_fee_card.dart';
+import '../../payments/presentation/publish_payment.dart';
 import '../application/media_controller.dart';
 import '../application/post_controller.dart';
 import '../domain/draft_validation.dart';
@@ -21,9 +25,16 @@ import 'step_widgets.dart';
 /// الصفحة الثانية والأخيرة من «إعلان جديد»: الصور، ورقم التواصل، ثم النشر.
 /// ما يرفضه الخادم من بيانات الصفحة الأولى يظهر أزرار انتقال إليها.
 class FinishStep extends ConsumerStatefulWidget {
-  const FinishStep({super.key, required this.onSaveDraft});
+  const FinishStep({
+    super.key,
+    required this.onSaveDraft,
+    this.autoPublish = false,
+  });
 
   final Future<void> Function() onSaveDraft;
+
+  /// يبدأ النشر فور فتح الصفحة (من زر صفحة المسودة).
+  final bool autoPublish;
 
   @override
   ConsumerState<FinishStep> createState() => _FinishStepState();
@@ -34,10 +45,39 @@ class _FinishStepState extends ConsumerState<FinishStep> {
   bool _showErrors = false;
   bool _arranging = false;
 
+  /// يمنع تشغيلين متزامنين أثناء الفحوص وشاشة الدفع.
+  bool _publishing = false;
+
+  /// أُغلقت شاشة الدفع دون تأكيد.
+  bool _unpaid = false;
+
   /// هل يحتاج الإصلاح العودة إلى الصفحة الأولى بحسب رد الخادم.
   bool _fixDetails = false;
 
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.autoPublish) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // حاجز الحساب يُقرأ قبل أول محاولة.
+      await ref.read(myAccountProvider.future);
+      if (!mounted) return;
+      if (ref.read(myAccountProvider).value?.isSuspended ?? false) return;
+      await _publish();
+    });
+  }
+
   Future<void> _publish() async {
+    if (_publishing) return;
+    setState(() => _publishing = true);
+    try {
+      await _runPublish();
+    } finally {
+      if (mounted) setState(() => _publishing = false);
+    }
+  }
+
+  Future<void> _runPublish() async {
     final post = ref.read(postControllerProvider.notifier);
     final form = ref.read(postControllerProvider).form;
     final blocker = mediaBlocker(ref);
@@ -46,6 +86,7 @@ class _FinishStepState extends ConsumerState<FinishStep> {
       _mediaBlocker = blocker;
       _showErrors = true;
       _fixDetails = false;
+      _unpaid = false;
     });
     if (blocker != null || errors.isNotEmpty || !form.ownerDeclaration) return;
 
@@ -86,15 +127,41 @@ class _FinishStepState extends ConsumerState<FinishStep> {
       case AppErrorCode.mediaNotReady:
         setState(() => _mediaBlocker = 'انتظر اكتمال رفع الصور.');
       case AppErrorCode.paymentRequired:
-        // الدفع مفعّل: المسودة محفوظة، فيسدد المالك من شاشة الإعلان ثم ينشره.
-        final id = ref.read(postControllerProvider).listingId;
-        if (id != null) await context.push(Routes.myListing(id));
+        await _payThenPublish();
       case AppErrorCode.profileIncomplete || AppErrorCode.policiesNotAccepted:
         ref.invalidate(myAccountProvider);
         await context.push<bool>(Routes.accountComplete);
       default:
         break;
     }
+  }
+
+  /// المسودة محفوظة والخادم يطلب الدفع: يدفع المعلن ثم يُنشر الإعلان مباشرة.
+  Future<void> _payThenPublish() async {
+    final post = ref.read(postControllerProvider.notifier);
+    final id = ref.read(postControllerProvider).listingId;
+    if (id == null) return;
+    // الدفع يسبق فحص الخادم لبيانات الإعلان، فتُفحص هنا قبل أن يدفع المعلن.
+    final invalid = DraftValidation.details(
+      ref.read(postControllerProvider).form,
+      ref.read(publishedSettingsProvider).requireValue,
+      DateTime.now(),
+    ).isNotEmpty;
+    if (invalid) {
+      post.goTo(PostStep.finish);
+      setState(() => _fixDetails = true);
+      return;
+    }
+    // يمسح خطأ «الدفع مطلوب» قبل فتح شاشة الدفع.
+    post.goTo(PostStep.finish);
+    final paid = await payForListing(context, ref, id);
+    if (!mounted) return;
+    if (!paid) {
+      setState(() => _unpaid = true);
+      return;
+    }
+    ref.invalidate(listingPaymentStatusProvider(id));
+    await post.submit();
   }
 
   @override
@@ -105,10 +172,18 @@ class _FinishStepState extends ConsumerState<FinishStep> {
     final account = ref.watch(myAccountProvider).value;
     final suspended = account?.isSuspended ?? false;
     final errors = DraftValidation.contact(form);
+    final listingId = state.listingId;
+    // رسوم النشر: للمسودة فقط، وحين يفعّل الدفع ولا اشتراك ساري.
+    final fee = !state.isDraft || listingId == null
+        ? null
+        : ref.watch(listingPaymentStatusProvider(listingId)).value;
+    final due = fee != null && fee.enforced && !fee.active;
 
     return StepFrame(
       onContinue: suspended ? null : _publish,
-      continueLabel: 'نشر الإعلان',
+      continueLabel: due
+          ? 'ادفع ${formatHalalas(fee.amountHalalas)} ريالًا وانشر'
+          : 'نشر الإعلان',
       onSaveDraft: widget.onSaveDraft,
       children: [
         if (suspended) ...[
@@ -156,6 +231,13 @@ class _FinishStepState extends ConsumerState<FinishStep> {
               label: const Text('عدّل بيانات الإعلان'),
               onPressed: () => post.goTo(PostStep.details),
             ),
+          ),
+        ],
+        if (due) ...[const SizedBox(height: 16), PublishFeeCard(status: fee)],
+        if (_unpaid) ...[
+          const SizedBox(height: 8),
+          const AppNote(
+            'لم يكتمل الدفع. إعلانك محفوظ مسودةً، ويُنشر فور الدفع.',
           ),
         ],
         if (_arranging) ...[

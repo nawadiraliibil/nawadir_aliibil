@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -153,11 +154,17 @@ class MediaState {
   );
 }
 
-/// صور المسودة: يفحصها محليًا ثم يسجلها ويرفعها ويثبتها واحدة بعد أخرى.
+/// صور المسودة: يفحصها محليًا ثم يسجلها ويرفعها ويثبتها، عدة صور معًا.
 class MediaController extends Notifier<MediaState> {
   static const _finalizeAttempts = 3;
 
-  bool _draining = false;
+  /// أقصى عدد ملفات ترفع معًا: يقصر الانتظار دون إغراق شبكة الجوال.
+  static const _parallel = 3;
+
+  int _active = 0;
+
+  /// آخر تسجيل في الخادم؛ التسجيل متسلسل ليبقى ترتيب الصور كما اختيرت.
+  Future<void> _registration = Future.value();
 
   MediaBackend get _backend => ref.read(mediaBackendProvider);
   PublishedSettings get _settings =>
@@ -355,21 +362,38 @@ class MediaController extends Notifier<MediaState> {
   MediaItem? _byKey(String key) =>
       state.items.where((i) => i.key == key).firstOrNull;
 
-  /// يعالج الطابور واحدًا بعد آخر؛ استدعاء ثانٍ أثناء العمل لا يبدأ عاملًا ثانيًا.
-  Future<void> _drain() async {
-    if (_draining) return;
-    _draining = true;
-    try {
-      while (true) {
-        final next = state.items
-            .where((i) => i.stage == MediaStage.queued)
-            .firstOrNull;
-        if (next == null) break;
-        await _process(next.key);
-      }
-    } finally {
-      _draining = false;
+  /// يشغّل من الطابور حتى [_parallel] ملفات معًا، ويبدأ التالي حين ينتهي أحدها.
+  void _drain() {
+    while (ref.mounted && _active < _parallel) {
+      final next = state.items
+          .where((i) => i.stage == MediaStage.queued)
+          .firstOrNull;
+      if (next == null) return;
+      _active++;
+      // [_process] يغير مرحلة العنصر قبل أول انتظار، فلا يؤخذ مرتين.
+      unawaited(
+        _process(next.key).whenComplete(() {
+          _active--;
+          _drain();
+        }),
+      );
     }
+  }
+
+  /// يسجل الملف بعد من سبقه. `null` إن حذفه المستخدم قبل دوره.
+  Future<MediaSlot?> _register(String listingId, String key) {
+    final result = _registration.then((_) async {
+      final item = _byKey(key);
+      if (item == null) return null;
+      return _backend.add(
+        listingId,
+        mimeType: item.mimeType,
+        sizeBytes: item.bytes!.length,
+        kind: item.kind,
+      );
+    });
+    _registration = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
   }
 
   Future<void> _process(String key) async {
@@ -388,12 +412,13 @@ class MediaController extends Notifier<MediaState> {
     try {
       if (item.slot == null) {
         _update(key, (i) => i.copyWith(stage: MediaStage.registering));
-        final slot = await _backend.add(
-          listingId,
-          mimeType: item.mimeType,
-          sizeBytes: item.bytes!.length,
-          kind: item.kind,
-        );
+        final slot = await _register(listingId, key);
+        if (slot == null) return;
+        if (_byKey(key) == null) {
+          // حُذف أثناء تسجيله: لا يبقى صفه في المسودة.
+          await _backend.remove(slot.mediaId);
+          return;
+        }
         _update(key, (i) => i.copyWith(slot: slot));
         item = _byKey(key)!;
       }
@@ -405,6 +430,8 @@ class MediaController extends Notifier<MediaState> {
             item.bytes!,
             mimeType: item.mimeType,
           );
+          // حُذف أثناء رفعه: تولى [remove] حذف صفه.
+          if (_byKey(key) == null) return;
           _update(key, (i) => i.copyWith(uploaded: true));
           item = _byKey(key)!;
         }
@@ -423,6 +450,7 @@ class MediaController extends Notifier<MediaState> {
           state = state.copyWith(arranged: false);
           return;
         } on AppError catch (e) {
+          if (_byKey(key) == null) return;
           if (e.code == AppErrorCode.mediaNotUploaded && attempt == 1) {
             // الخادم لم يجد الملف: يعاد الرفع مرة ثم الاستدعاء.
             _update(key, (i) => i.copyWith(uploaded: false));

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'env_defaults.dart';
+
 /// إعدادات البيئة المقروءة وقت البناء من `--dart-define-from-file=env/<name>.json`.
 ///
 /// لا يحمل التطبيق إلا عنوان المشروع والمفتاح العام للعميل. مفاتيح الخدمة
@@ -12,11 +14,15 @@ class Env {
     this.shareBaseUrl = '',
   });
 
-  /// القيم المضمّنة وقت البناء. تكون فارغة إذا شُغّل التطبيق دون ملف بيئة.
+  /// القيم المضمّنة وقت البناء. دون ملف بيئة تُستخدم قيم `env_defaults.dart`.
   const Env.fromEnvironment()
-    : supabaseUrl = const String.fromEnvironment('SUPABASE_URL'),
+    : supabaseUrl = const String.fromEnvironment(
+        'SUPABASE_URL',
+        defaultValue: kDefaultSupabaseUrl,
+      ),
       supabasePublishableKey = const String.fromEnvironment(
         'SUPABASE_PUBLISHABLE_KEY',
+        defaultValue: kDefaultSupabasePublishableKey,
       ),
       appEnv = const String.fromEnvironment('APP_ENV', defaultValue: 'dev'),
       shareBaseUrl = const String.fromEnvironment('SHARE_BASE_URL');
