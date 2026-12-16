@@ -1,0 +1,20 @@
+{
+  "renewal": "MANUAL",
+  "currency": "SAR",
+  "policies": [
+    {
+      "kind": "TERMS",
+      "slug": "terms",
+      "title": "شروط الاستخدام (نص مؤقت)",
+      "version": 1,
+      "document_id": 1,
+      "is_placeholder": true
+    }
+  ],
+  "period_days": 30,
+  "amount_halalas": 2300,
+  "enforce_payment": true,
+  "consent_required": false,
+  "policies_complete": false,
+  "consent_valid_minutes": 60
+}

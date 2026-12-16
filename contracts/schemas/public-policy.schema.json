@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/public-policy.schema.json",
+  "title": "رد get_public_policy",
+  "description": "content بصيغة content_format: MARKDOWN وفق api/policy-content.md، أو PLAIN لإصدار قديم بلا محتوى منسق. body نص عادي دائمًا (للإصدارات السابقة من التطبيق).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "slug",
+    "name_ar",
+    "document_id",
+    "version",
+    "title",
+    "summary",
+    "content",
+    "content_format",
+    "body",
+    "change_summary",
+    "effective_at",
+    "published_at",
+    "is_placeholder"
+  ],
+  "properties": {
+    "kind": {
+      "enum": [
+        "TERMS",
+        "PRIVACY",
+        "PAYMENT_REFUND",
+        "ADVERTISING",
+        "COMPLAINTS",
+        "ACCOUNT_DELETION"
+      ]
+    },
+    "slug": {
+      "type": "string"
+    },
+    "name_ar": {
+      "type": "string"
+    },
+    "document_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "content": {
+      "type": "string"
+    },
+    "content_format": {
+      "enum": [
+        "PLAIN",
+        "MARKDOWN"
+      ]
+    },
+    "body": {
+      "type": "string"
+    },
+    "change_summary": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "effective_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "published_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "is_placeholder": {
+      "type": "boolean"
+    }
+  }
+}

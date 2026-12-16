@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/policy-draft.schema.json",
+  "title": "مسودة سياسة في دوال الإدارة",
+  "description": "content مع المسودة الكاملة فقط (admin_get_policy، ورد الحفظ والاستعادة).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "title",
+    "summary",
+    "change_summary",
+    "requires_reconsent",
+    "based_on_id",
+    "restored_from_id",
+    "lock_version",
+    "created_at",
+    "created_by",
+    "updated_at",
+    "updated_by",
+    "updated_by_email",
+    "content_length",
+    "unresolved_placeholders"
+  ],
+  "properties": {
+    "kind": {
+      "enum": [
+        "TERMS",
+        "PRIVACY",
+        "PAYMENT_REFUND",
+        "ADVERTISING",
+        "COMPLAINTS",
+        "ACCOUNT_DELETION"
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "change_summary": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "requires_reconsent": {
+      "type": "boolean"
+    },
+    "based_on_id": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "restored_from_id": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "lock_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "created_by": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_by": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "updated_by_email": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "content_length": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unresolved_placeholders": {
+      "type": "boolean"
+    },
+    "content": {
+      "type": "string"
+    }
+  }
+}

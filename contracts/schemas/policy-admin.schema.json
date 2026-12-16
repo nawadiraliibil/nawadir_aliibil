@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/policy-admin.schema.json",
+  "title": "عنصر في رد admin_list_policies، ورد admin_get_policy وadmin_set_policy_archived",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "slug",
+    "name_ar",
+    "public_path",
+    "sort_order",
+    "is_archived",
+    "archived_at",
+    "status",
+    "current",
+    "scheduled",
+    "draft",
+    "latest_version",
+    "last_modified_at",
+    "last_modified_by",
+    "last_modified_by_email"
+  ],
+  "properties": {
+    "kind": {
+      "enum": [
+        "TERMS",
+        "PRIVACY",
+        "PAYMENT_REFUND",
+        "ADVERTISING",
+        "COMPLAINTS",
+        "ACCOUNT_DELETION"
+      ]
+    },
+    "slug": {
+      "type": "string"
+    },
+    "name_ar": {
+      "type": "string"
+    },
+    "public_path": {
+      "type": "string"
+    },
+    "sort_order": {
+      "type": "integer"
+    },
+    "is_archived": {
+      "type": "boolean"
+    },
+    "archived_at": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "enum": [
+        "DRAFT",
+        "PUBLISHED",
+        "SCHEDULED",
+        "ARCHIVED"
+      ]
+    },
+    "current": {
+      "anyOf": [
+        {
+          "$ref": "policy-version.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "scheduled": {
+      "anyOf": [
+        {
+          "$ref": "policy-version.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "draft": {
+      "anyOf": [
+        {
+          "$ref": "policy-draft.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "latest_version": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "last_modified_at": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "last_modified_by": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "last_modified_by_email": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

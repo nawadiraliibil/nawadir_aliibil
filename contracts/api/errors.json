@@ -67,11 +67,17 @@
       "message_key": "error.profile_incomplete"
     },
     "POLICIES_NOT_ACCEPTED": {
-      "meaning": "نصوص سارية لم يوافق عليها المستخدم",
+      "meaning": "نصوص سارية لم يوافق عليها المستخدم. 1.10.0: قبل الدفع (context = PAYMENT) ترفعه accept_payment_policies حين يختلف الإصدار أو السعر (reason: policy_changed | price_changed)، وcreate-payment حين يلزم الإلزام ولا موافقة حديثة (reason: missing)؛ التفاصيل تحمل الإصدارات والسعر والمدة الحالية لإعادة العرض والتأكيد. دونه (موافقة الحساب) تبقى التفاصيل document_ids فقط.",
       "details": {
         "document_ids": [
-          1
-        ]
+          1,
+          3
+        ],
+        "context": "PAYMENT",
+        "reason": "price_changed",
+        "amount_halalas": 2300,
+        "currency": "SAR",
+        "period_days": 30
       },
       "message_key": "error.policies_not_accepted"
     },

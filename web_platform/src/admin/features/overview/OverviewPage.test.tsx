@@ -38,6 +38,7 @@ describe('OverviewPage — header and quick links', () => {
       '/admin/payments',
       '/admin/reports',
       '/admin/ratings',
+      '/admin/policies',
       '/admin/lookups',
       '/admin/settings',
       '/admin/staff',

@@ -119,6 +119,61 @@ export type Database = {
         }
         Relationships: []
       }
+      business_profile: {
+        Row: {
+          cr_number: string | null
+          email: string | null
+          id: boolean
+          legal_name: string | null
+          national_address: string | null
+          phone: string | null
+          platform_name: string
+          trade_name: string | null
+          unified_number: string | null
+          updated_at: string
+          updated_by: string | null
+          vat_number: string | null
+          website: string | null
+          whatsapp: string | null
+          working_hours: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cr_number?: string | null
+          email?: string | null
+          id?: boolean
+          legal_name?: string | null
+          national_address?: string | null
+          phone?: string | null
+          platform_name?: string
+          trade_name?: string | null
+          unified_number?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vat_number?: string | null
+          website?: string | null
+          whatsapp?: string | null
+          working_hours?: string | null
+        }
+        Update: {
+          cr_number?: string | null
+          email?: string | null
+          id?: boolean
+          legal_name?: string | null
+          national_address?: string | null
+          phone?: string | null
+          platform_name?: string
+          trade_name?: string | null
+          unified_number?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vat_number?: string | null
+          website?: string | null
+          whatsapp?: string | null
+          working_hours?: string | null
+        }
+        Relationships: []
+      }
       cities: {
         Row: {
           created_at: string
@@ -671,6 +726,8 @@ export type Database = {
           owner_id: string
           paid_at: string | null
           period_days: number
+          policy_accepted_at: string | null
+          policy_document_ids: number[] | null
           status: string
           updated_at: string
         }
@@ -687,6 +744,8 @@ export type Database = {
           owner_id: string
           paid_at?: string | null
           period_days: number
+          policy_accepted_at?: string | null
+          policy_document_ids?: number[] | null
           status?: string
           updated_at?: string
         }
@@ -702,6 +761,8 @@ export type Database = {
           owner_id?: string
           paid_at?: string | null
           period_days?: number
+          policy_accepted_at?: string | null
+          policy_document_ids?: number[] | null
           status?: string
           updated_at?: string
         }
@@ -1567,6 +1628,7 @@ export type Database = {
           enforce_payment: boolean
           id: boolean
           period_days: number
+          require_policy_consent: boolean
           updated_at: string
         }
         ComputedFields: never
@@ -1575,6 +1637,7 @@ export type Database = {
           enforce_payment?: boolean
           id?: boolean
           period_days?: number
+          require_policy_consent?: boolean
           updated_at?: string
         }
         Update: {
@@ -1582,6 +1645,7 @@ export type Database = {
           enforce_payment?: boolean
           id?: boolean
           period_days?: number
+          require_policy_consent?: boolean
           updated_at?: string
         }
         Relationships: []
@@ -1622,21 +1686,76 @@ export type Database = {
           },
         ]
       }
+      policies: {
+        Row: {
+          archived_at: string | null
+          archived_by: string | null
+          created_at: string
+          is_archived: boolean
+          kind: Database["public"]["Enums"]["policy_kind"]
+          name_ar: string
+          slug: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
+          created_at?: string
+          is_archived?: boolean
+          kind: Database["public"]["Enums"]["policy_kind"]
+          name_ar: string
+          slug: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          archived_by?: string | null
+          created_at?: string
+          is_archived?: boolean
+          kind?: Database["public"]["Enums"]["policy_kind"]
+          name_ar?: string
+          slug?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       policy_consents: {
         Row: {
           accepted_at: string
+          channel: string | null
+          context: string
           document_id: number
+          id: number
+          listing_id: string | null
+          quoted_amount_halalas: number | null
+          quoted_period_days: number | null
           user_id: string
         }
         ComputedFields: never
         Insert: {
           accepted_at?: string
+          channel?: string | null
+          context?: string
           document_id: number
+          id?: never
+          listing_id?: string | null
+          quoted_amount_halalas?: number | null
+          quoted_period_days?: number | null
           user_id: string
         }
         Update: {
           accepted_at?: string
+          channel?: string | null
+          context?: string
           document_id?: number
+          id?: never
+          listing_id?: string | null
+          quoted_amount_halalas?: number | null
+          quoted_period_days?: number | null
           user_id?: string
         }
         Relationships: [
@@ -1673,33 +1792,149 @@ export type Database = {
       policy_documents: {
         Row: {
           body: string
+          change_summary: string | null
+          content: string | null
+          effective_at: string
           id: number
           is_placeholder: boolean
           kind: Database["public"]["Enums"]["policy_kind"]
           published_at: string
+          published_by: string | null
+          requires_reconsent: boolean
+          restored_from_id: number | null
+          summary: string | null
           title: string
           version: number
+          withdrawn_at: string | null
+          withdrawn_by: string | null
+          withdrawn_reason: string | null
         }
         ComputedFields: never
         Insert: {
           body: string
+          change_summary?: string | null
+          content?: string | null
+          effective_at?: string
           id?: number
           is_placeholder?: boolean
           kind: Database["public"]["Enums"]["policy_kind"]
           published_at?: string
+          published_by?: string | null
+          requires_reconsent?: boolean
+          restored_from_id?: number | null
+          summary?: string | null
           title: string
           version: number
+          withdrawn_at?: string | null
+          withdrawn_by?: string | null
+          withdrawn_reason?: string | null
         }
         Update: {
           body?: string
+          change_summary?: string | null
+          content?: string | null
+          effective_at?: string
           id?: number
           is_placeholder?: boolean
           kind?: Database["public"]["Enums"]["policy_kind"]
           published_at?: string
+          published_by?: string | null
+          requires_reconsent?: boolean
+          restored_from_id?: number | null
+          summary?: string | null
           title?: string
           version?: number
+          withdrawn_at?: string | null
+          withdrawn_by?: string | null
+          withdrawn_reason?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "policy_documents_kind_fkey"
+            columns: ["kind"]
+            isOneToOne: false
+            referencedRelation: "policies"
+            referencedColumns: ["kind"]
+          },
+          {
+            foreignKeyName: "policy_documents_restored_from_id_fkey"
+            columns: ["restored_from_id"]
+            isOneToOne: false
+            referencedRelation: "policy_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      policy_drafts: {
+        Row: {
+          based_on_id: number | null
+          change_summary: string | null
+          content: string
+          created_at: string
+          created_by: string | null
+          kind: Database["public"]["Enums"]["policy_kind"]
+          lock_version: number
+          requires_reconsent: boolean
+          restored_from_id: number | null
+          summary: string | null
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          based_on_id?: number | null
+          change_summary?: string | null
+          content: string
+          created_at?: string
+          created_by?: string | null
+          kind: Database["public"]["Enums"]["policy_kind"]
+          lock_version?: number
+          requires_reconsent?: boolean
+          restored_from_id?: number | null
+          summary?: string | null
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          based_on_id?: number | null
+          change_summary?: string | null
+          content?: string
+          created_at?: string
+          created_by?: string | null
+          kind?: Database["public"]["Enums"]["policy_kind"]
+          lock_version?: number
+          requires_reconsent?: boolean
+          restored_from_id?: number | null
+          summary?: string | null
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "policy_drafts_based_on_id_fkey"
+            columns: ["based_on_id"]
+            isOneToOne: false
+            referencedRelation: "policy_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "policy_drafts_kind_fkey"
+            columns: ["kind"]
+            isOneToOne: true
+            referencedRelation: "policies"
+            referencedColumns: ["kind"]
+          },
+          {
+            foreignKeyName: "policy_drafts_restored_from_id_fkey"
+            columns: ["restored_from_id"]
+            isOneToOne: false
+            referencedRelation: "policy_documents"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -3387,7 +3622,23 @@ export type Database = {
       }
     }
     Functions: {
-      accept_policies: { Args: { p_document_ids: number[] }; Returns: Json }
+      accept_payment_policies: {
+        Args: {
+          p_amount_halalas: number
+          p_channel?: string
+          p_document_ids: number[]
+          p_listing_id: string
+          p_period_days: number
+        }
+        Returns: Json
+      }
+      accept_policies: {
+        Args: {
+          p_channel?: string
+          p_document_ids: number[]
+        }
+        Returns: Json
+      }
       add_favorite: { Args: { p_listing_id: string }; Returns: Json }
       add_listing_media: {
         Args: {
@@ -3410,6 +3661,13 @@ export type Database = {
         Args: { p_assignee?: string; p_report_id: string }
         Returns: Json
       }
+      admin_cancel_scheduled_policy: {
+        Args: {
+          p_document_id: number
+          p_reason?: string
+        }
+        Returns: Json
+      }
       admin_close_report: {
         Args: {
           p_close_reason: string
@@ -3428,7 +3686,18 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_discard_policy_draft: {
+        Args: {
+          p_expected_lock_version: number
+          p_kind: string
+        }
+        Returns: Json
+      }
       admin_get_account: { Args: { p_user_id: string }; Returns: Json }
+      admin_get_business_profile: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       admin_get_listing_review: {
         Args: { p_listing_id: string }
         Returns: Json
@@ -3439,6 +3708,18 @@ export type Database = {
       }
       admin_get_payment_settings: {
         Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_get_policy: {
+        Args: {
+          p_kind: string
+        }
+        Returns: Json
+      }
+      admin_get_policy_version: {
+        Args: {
+          p_document_id: number
+        }
         Returns: Json
       }
       admin_get_promotion: { Args: { p_id: string }; Returns: Json }
@@ -3503,6 +3784,26 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_list_policies: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_list_policy_consents: {
+        Args: {
+          p_before_id?: number
+          p_context?: string
+          p_document_id?: number
+          p_limit?: number
+          p_user_id?: string
+        }
+        Returns: Json
+      }
+      admin_list_policy_versions: {
+        Args: {
+          p_kind: string
+        }
+        Returns: Json
+      }
       admin_list_promotions: {
         Args: {
           p_after_id?: string
@@ -3513,6 +3814,18 @@ export type Database = {
         Returns: Json
       }
       admin_payment_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_policy_consent_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_publish_policy: {
+        Args: {
+          p_effective_at?: string
+          p_expected_lock_version: number
+          p_kind: string
+        }
+        Returns: Json
+      }
       admin_publish_settings: { Args: { p_note?: string }; Returns: Json }
       admin_reactivate_account: {
         Args: { p_note?: string; p_user_id: string }
@@ -3532,6 +3845,13 @@ export type Database = {
         Args: { p_ids: string[]; p_kind: string }
         Returns: Json
       }
+      admin_restore_policy_version: {
+        Args: {
+          p_document_id: number
+          p_expected_lock_version?: number
+        }
+        Returns: Json
+      }
       admin_review_queue: {
         Args: {
           p_after_changed_at?: string
@@ -3548,12 +3868,39 @@ export type Database = {
         Args: { p_note?: string; p_version: number }
         Returns: Json
       }
+      admin_save_policy_draft: {
+        Args: {
+          p_change_summary?: string
+          p_content: string
+          p_expected_lock_version?: number
+          p_kind: string
+          p_requires_reconsent?: boolean
+          p_summary?: string
+          p_title: string
+        }
+        Returns: Json
+      }
       admin_save_promotion: {
         Args: { p_id?: string; p_payload?: Json }
         Returns: Json
       }
       admin_set_lookup_active: {
         Args: { p_id: string; p_is_active: boolean; p_kind: string }
+        Returns: Json
+      }
+      admin_set_payment_policy_consent: {
+        Args: {
+          p_note?: string
+          p_required: boolean
+        }
+        Returns: Json
+      }
+      admin_set_policy_archived: {
+        Args: {
+          p_archived: boolean
+          p_kind: string
+          p_reason?: string
+        }
         Returns: Json
       }
       admin_set_promotion_status: {
@@ -3583,6 +3930,13 @@ export type Database = {
       }
       admin_unhide_rating: {
         Args: { p_note?: string; p_rating_id: string }
+        Returns: Json
+      }
+      admin_update_business_profile: {
+        Args: {
+          p_expected_updated_at: string
+          p_profile: Json
+        }
         Returns: Json
       }
       admin_update_payment_settings: {
@@ -3711,6 +4065,10 @@ export type Database = {
         Returns: Json
       }
       follow_seller: { Args: { p_user_id: string }; Returns: Json }
+      get_business_profile: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_current_policies: { Args: Record<PropertyKey, never>; Returns: Json }
       get_listing: { Args: { p_listing_id: string }; Returns: Json }
       get_listing_payment_status: {
@@ -3718,6 +4076,20 @@ export type Database = {
         Returns: Json
       }
       get_my_account: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_payment_terms: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_public_policies: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_public_policy: {
+        Args: {
+          p_slug: string
+        }
+        Returns: Json
+      }
       get_published_settings: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -3871,7 +4243,13 @@ export type Database = {
         | "COMMENTS"
         | "RATINGS"
       offer_type: "FIXED_PRICE" | "IN_PERSON_AUCTION"
-      policy_kind: "TERMS" | "PRIVACY"
+      policy_kind:
+        | "TERMS"
+        | "PRIVACY"
+        | "PAYMENT_REFUND"
+        | "ADVERTISING"
+        | "COMPLAINTS"
+        | "ACCOUNT_DELETION"
       promotion_action: "URL" | "WHATSAPP" | "CALL" | "NONE"
       promotion_status: "ACTIVE" | "PAUSED" | "ARCHIVED"
       review_decision: "APPROVED" | "REJECTED" | "HIDDEN" | "UNHIDDEN"
@@ -4026,7 +4404,14 @@ export const Constants = {
         "RATINGS",
       ],
       offer_type: ["FIXED_PRICE", "IN_PERSON_AUCTION"],
-      policy_kind: ["TERMS", "PRIVACY"],
+      policy_kind: [
+        "TERMS",
+        "PRIVACY",
+        "PAYMENT_REFUND",
+        "ADVERTISING",
+        "COMPLAINTS",
+        "ACCOUNT_DELETION",
+      ],
       promotion_action: ["URL", "WHATSAPP", "CALL", "NONE"],
       promotion_status: ["ACTIVE", "PAUSED", "ARCHIVED"],
       review_decision: ["APPROVED", "REJECTED", "HIDDEN", "UNHIDDEN"],

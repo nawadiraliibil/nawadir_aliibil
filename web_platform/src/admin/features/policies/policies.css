@@ -1,0 +1,343 @@
+/* السياسات والمستندات القانونية: القائمة والمحرر والمعاينة والمقارنة. على رموز admin.css. */
+
+.pol-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pol-sub {
+  display: block;
+}
+
+.pol-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pol-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+fieldset.pol-fieldset > legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.pol-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.pol-list {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+
+.pol-actions {
+  margin-top: 8px;
+}
+
+/* المحرر والمعاينة جنبًا إلى جنب */
+.pol-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.pol-editor-side {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+
+@media (max-width: 1100px) {
+  .pol-editor {
+    grid-template-columns: 1fr;
+  }
+
+  .pol-editor-side {
+    position: static;
+    max-height: none;
+  }
+}
+
+.pol-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--sand-2);
+}
+
+.pol-tool {
+  min-width: 34px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pol-tool:hover {
+  border-color: var(--gold);
+  color: var(--gold-2);
+}
+
+.pol-toolbar-count {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+textarea.pol-textarea {
+  width: 100%;
+  min-height: 420px;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  font-family: var(--font);
+  line-height: 1.8;
+  resize: vertical;
+}
+
+/* أزرار المعاينة المقسمة */
+.pol-seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.pol-seg-btn {
+  border: 0;
+  background: transparent;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.pol-seg-btn[aria-pressed='true'] {
+  background: var(--gold-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* المعاينة: تحاكي صفحة الموقع العامة (landing/assets/policy.css) */
+.pol-preview-web {
+  background: #f8f3ea;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+
+.pol-doc {
+  background: #fffdf9;
+  border: 1px solid #e8e2d8;
+  border-radius: 14px;
+  padding: 22px 24px;
+  color: #2d241b;
+  line-height: 1.9;
+}
+
+.pol-doc-title {
+  font-size: 1.5rem;
+  margin: 0 0 6px;
+}
+
+.pol-doc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  color: #6f6254;
+}
+
+.pol-doc-summary {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-inline-start: 3px solid #a77434;
+  background: #f6eee0;
+  border-radius: 6px;
+}
+
+.pol-toc {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px dashed #e8e2d8;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.pol-toc-title {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+
+.pol-toc ol {
+  margin: 0;
+  padding-inline-start: 1.3em;
+}
+
+.pol-doc-body h2 {
+  font-size: 1.15rem;
+  margin: 1.4em 0 0.5em;
+  color: #2d241b;
+}
+
+.pol-doc-body h3 {
+  font-size: 1rem;
+  margin: 1.1em 0 0.4em;
+}
+
+.pol-doc-body p {
+  margin: 0 0 0.8em;
+}
+
+.pol-doc-body ul,
+.pol-doc-body ol {
+  margin: 0 0 0.9em;
+  padding-inline-start: 1.4em;
+}
+
+.pol-doc-body li {
+  margin-bottom: 0.3em;
+}
+
+.pol-doc-body a {
+  color: #8a5d26;
+}
+
+.pol-doc-body mark.ph,
+.pol-diff mark.ph {
+  background: #fbf0d6;
+  color: #8a5a00;
+  border: 1px dashed #d9a441;
+  border-radius: 4px;
+  padding: 0 3px;
+}
+
+/* معاينة الجوال */
+.pol-preview-mobile {
+  display: grid;
+  place-items: center;
+  padding: 8px 0;
+}
+
+.pol-phone {
+  width: min(390px, 100%);
+  max-height: 720px;
+  overflow: auto;
+  border: 10px solid #1f1a14;
+  border-radius: 34px;
+  background: #f8f3ea;
+}
+
+.pol-phone-bar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #fffdf9;
+  border-bottom: 1px solid #e8e2d8;
+  font-weight: 700;
+  z-index: 1;
+}
+
+.pol-phone-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pol-doc-mobile {
+  border: 0;
+  border-radius: 0;
+  padding: 16px;
+  font-size: 0.95rem;
+}
+
+/* النص العادي (الإصدارات السابقة من التطبيق) */
+.pol-plain {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font);
+  font-size: 0.92rem;
+  line-height: 1.8;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin: 8px 0 0;
+}
+
+/* المقارنة */
+.pol-diff {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  max-height: 560px;
+  overflow: auto;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  background: var(--surface);
+}
+
+.pol-diff-line {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  padding: 1px 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.pol-diff-sign {
+  font-family: ui-monospace, Consolas, monospace;
+  color: var(--muted);
+  user-select: none;
+}
+
+.pol-diff-add {
+  background: var(--success-soft);
+}
+
+.pol-diff-add .pol-diff-sign {
+  color: var(--success);
+}
+
+.pol-diff-del {
+  background: var(--danger-soft);
+  text-decoration: line-through;
+  text-decoration-color: rgb(163 50 43 / 0.45);
+}
+
+.pol-diff-del .pol-diff-sign {
+  color: var(--danger);
+  text-decoration: none;
+}
+
+@media print {
+  .pol-editor-side {
+    position: static;
+  }
+}

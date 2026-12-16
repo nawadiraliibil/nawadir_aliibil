@@ -23,7 +23,10 @@ const COMMON_STAFF = ["AUTH_REQUIRED", "FORBIDDEN", "MFA_REQUIRED"];
 const META = {
   // الإعدادات والسياسات
   get_published_settings: { access: "anon", errors: [], req: "AD-FR-037", since: "0.1.0" },
-  get_current_policies: { access: "anon", errors: [], req: "AD-FR-003", since: "0.1.0" },
+  get_current_policies: {
+    access: "anon", errors: [], req: "AD-FR-003", since: "0.1.0",
+    note: "1.10.0: يبقى على نوعي TERMS وPRIVACY بالحقول نفسها (body نص عادي) للإصدارات الحالية من التطبيق. بقية السياسات ومحتواها المنسق عبر get_public_policies وget_public_policy.",
+  },
   storage_object_is_public: {
     access: "anon", errors: [], req: "AD-NFR-002", since: "0.1.0",
     note: "تستخدمها سياسات التخزين؛ لا حاجة للعميل إلى استدعائها.",
@@ -204,6 +207,7 @@ const META = {
   accept_policies: {
     access: "user", errors: [...COMMON_USER, "VALIDATION_FAILED"], req: "AD-FR-003", since: "0.1.0",
     idempotency: "تكرار الموافقة على النص نفسه لا يغير تاريخها.",
+    note: "1.10.0: p_channel اختياري (WEB | ANDROID | IOS) يسجل قناة الموافقة؛ الاستدعاء القديم بـp_document_ids وحده يعمل كما كان. تقبل الإصدارات السارية فقط (أي نوع)؛ الموافقة سجل حساب (context = ACCOUNT) لا يعدل.",
   },
   mark_notifications_read: {
     access: "user", errors: COMMON_USER, req: "AD-FR-016", since: "0.1.0",
@@ -267,7 +271,7 @@ const META = {
   },
   begin_listing_payment: {
     access: "service", errors: ["NOT_FOUND", "INVALID_STATE", "ACCOUNT_SUSPENDED", "RATE_LIMITED"], req: "TEAM-DEC-019", since: "1.7.0",
-    note: "لا يستدعيها العميل؛ تستدعيها دالة Edge ‏create-payment.",
+    note: "لا يستدعيها العميل؛ تستدعيها دالة Edge ‏create-payment. 1.10.0: حين payment_settings.require_policy_consent ترفع POLICIES_NOT_ACCEPTED (reason = missing) إن لم توجد موافقة دفع خلال 60 دقيقة على الإصدارين الساريين بالسعر والمدة الحاليين (accept_payment_policies)؛ وفي كل الأحوال تحفظ الإصدارات الموافق عليها في الدفعة إن وجدت.",
     idempotency: "دفعة حديثة (أقل من 30 دقيقة) بفاتورة قائمة تعاد ولا تنشأ فاتورة ثانية.",
   },
   attach_payment_invoice: {
@@ -445,6 +449,100 @@ const META = {
     access: "staff:payments.read|listings.review|listings.hide", errors: [...COMMON_STAFF, "NOT_FOUND"],
     req: "TEAM-DEC-019", since: "1.8.0",
     note: "الرد وفق schemas/listing-subscription-admin: enforced وpaid_until وactive وauto_expired وpaid_count، وpayments (آخر 20) لمن يملك payments.read وإلا null.",
+  },
+  // السياسات والمستندات القانونية (ADMIN-POLICIES-20261216، الترحيل policy_management)
+  get_public_policies: {
+    access: "anon", errors: [], req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "مصفوفة schemas/public-policies: السياسات المنشورة السارية غير المؤرشفة دون المحتوى، بترتيب العرض. لا تعرض المسودات ولا المجدولة قبل سريانها.",
+  },
+  get_public_policy: {
+    access: "anon", errors: ["NOT_FOUND"], req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "p_slug: terms | privacy | refund-policy | advertising-policy | contact | account-deletion. الرد schemas/public-policy: content بصيغة content_format (MARKDOWN وفق api/policy-content.md، أو PLAIN لإصدار قديم)، وbody نص عادي دائمًا. غير الموجودة أو المؤرشفة أو التي لم يسر لها إصدار NOT_FOUND.",
+  },
+  get_business_profile: {
+    access: "anon", errors: [], req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "بيانات المنشأة المعبأة فقط (schemas/business-profile-public)؛ الحقل غير المعبأ لا يظهر في الرد.",
+  },
+  get_payment_terms: {
+    access: "anon", errors: [], req: "ADMIN-POLICIES-20261216، TEAM-DEC-019", since: "1.10.0",
+    note: "ما يعرض قبل الدفع (schemas/payment-terms): amount_halalas وcurrency وperiod_days من إعدادات الدفع، وrenewal = MANUAL، وconsent_required، وconsent_valid_minutes = 60، وpolicies (TERMS وPAYMENT_REFUND الساريان بمعرفيهما)، وpolicies_complete.",
+  },
+  accept_payment_policies: {
+    access: "user",
+    errors: [...COMMON_USER, "ACCOUNT_SUSPENDED", "NOT_FOUND", "INVALID_STATE", "VALIDATION_FAILED", "POLICIES_NOT_ACCEPTED", "RATE_LIMITED"],
+    req: "ADMIN-POLICIES-20261216، TEAM-DEC-019", since: "1.10.0",
+    note: "يسجل موافقة المالك قبل الدفع على إصداري TERMS وPAYMENT_REFUND الساريين (p_document_ids من get_payment_terms) بالمبلغ والمدة المعروضين، مرتبطة بالإعلان والقناة. الإصدار أو السعر المختلف POLICIES_NOT_ACCEPTED بالتفاصيل الحالية (reason: policy_changed | price_changed) فيعيد التطبيق العرض ويطلب التأكيد. INVALID_STATE (reason = payment_policies_not_published) قبل نشر النصين. صالحة 60 دقيقة لـcreate-payment. حد 20 في الساعة. الرد schemas/payment-policies-accepted.",
+  },
+  admin_list_policies: {
+    access: "staff:policies.view|policies.edit|policies.publish|policies.consents.read", errors: COMMON_STAFF,
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "مصفوفة schemas/policy-admin بترتيب العرض. status: DRAFT (لم ينشر لها إصدار) | PUBLISHED | SCHEDULED | ARCHIVED؛ current وscheduled وdraft دون المحتوى.",
+  },
+  admin_get_policy: {
+    access: "staff:policies.view|policies.edit|policies.publish", errors: [...COMMON_STAFF, "NOT_FOUND"],
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "p_kind: TERMS | PRIVACY | PAYMENT_REFUND | ADVERTISING | COMPLAINTS | ACCOUNT_DELETION. كعنصر القائمة، والمسودة والساري والمجدول بمحتواها.",
+  },
+  admin_list_policy_versions: {
+    access: "staff:policies.view|policies.edit|policies.publish", errors: [...COMMON_STAFF, "NOT_FOUND"],
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "الإصدارات كلها، الأحدث أولًا، دون المحتوى. status: CURRENT | SUPERSEDED | SCHEDULED | WITHDRAWN.",
+  },
+  admin_get_policy_version: {
+    access: "staff:policies.view|policies.edit|policies.publish", errors: [...COMMON_STAFF, "NOT_FOUND"],
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "الإصدار بمحتواه: content وbody وcontent_format.",
+  },
+  admin_save_policy_draft: {
+    access: "staff:policies.edit", errors: [...COMMON_STAFF, "NOT_FOUND", "VALIDATION_FAILED", "VERSION_CHANGED"],
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "المحتوى وفق api/policy-content.md (علامات [[...]] مسموحة في المسودة). VALIDATION_FAILED بالحقول (p_title، p_content، p_summary، p_change_summary) وcontent_problems. p_expected_lock_version: NULL لإنشاء مسودة، أو قفل المسودة التي حُررت؛ عدم التطابق VERSION_CHANGED بـcurrent_lock_version وupdated_at وupdated_by_email. يعيد المسودة بمحتواها ولا ينشر شيئًا.",
+  },
+  admin_discard_policy_draft: {
+    access: "staff:policies.edit", errors: [...COMMON_STAFF, "NOT_FOUND", "VERSION_CHANGED"],
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+  },
+  admin_restore_policy_version: {
+    access: "staff:policies.edit", errors: [...COMMON_STAFF, "NOT_FOUND", "VERSION_CHANGED"],
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "ينسخ نص إصدار إلى المسودة (تستبدل القائمة بشرط قفلها) لينشر إصدارًا جديدًا؛ لا يعدل أي إصدار منشور.",
+  },
+  admin_publish_policy: {
+    access: "staff:policies.publish", errors: [...COMMON_STAFF, "NOT_FOUND", "INVALID_STATE", "VALIDATION_FAILED", "VERSION_CHANGED"],
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "ذري: إصدار جديد ثابت من المسودة المحفوظة ثم حذفها. p_effective_at فارغ أو ماضٍ = فوري؛ مستقبلي (حتى 365 يومًا) = مجدول، وإصدار مجدول واحد لكل سياسة. INVALID_STATE (reason: archived | no_draft | scheduled_exists). VALIDATION_FAILED: علامات استكمال أو مشكلات المحتوى (content_problems)، أو ملخص التعديلات الإلزامي لغير الإصدار الأول (reason = change_summary_required). الإصدار الأول والنص الأول بعد نص مؤقت يطلبان الموافقة دائمًا.",
+  },
+  admin_cancel_scheduled_policy: {
+    access: "staff:policies.publish", errors: [...COMMON_STAFF, "NOT_FOUND", "INVALID_STATE", "VALIDATION_FAILED"],
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "يسحب إصدارًا مجدولًا قبل سريانه (يبقى في السجل WITHDRAWN). returned_to_draft = true إن أعيد نصه إلى المسودة.",
+  },
+  admin_set_policy_archived: {
+    access: "staff:policies.publish", errors: [...COMMON_STAFF, "NOT_FOUND", "INVALID_STATE", "VALIDATION_FAILED"],
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "TERMS وPRIVACY وPAYMENT_REFUND لا تؤرشف (INVALID_STATE، reason = required_policy).",
+  },
+  admin_policy_consent_stats: {
+    access: "staff:policies.consents.read", errors: COMMON_STAFF, req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+  },
+  admin_list_policy_consents: {
+    access: "staff:policies.consents.read", errors: [...COMMON_STAFF, "VALIDATION_FAILED"],
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "الأحدث أولًا؛ p_context: ACCOUNT | PAYMENT؛ p_limit 1..200؛ الصفحة التالية بـp_before_id = id آخر عنصر. لا أرقام هواتف.",
+  },
+  admin_get_business_profile: {
+    access: "staff:policies.view|policies.edit|policies.publish", errors: COMMON_STAFF,
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+  },
+  admin_update_business_profile: {
+    access: "staff:policies.publish", errors: [...COMMON_STAFF, "VALIDATION_FAILED", "VERSION_CHANGED"],
+    req: "ADMIN-POLICIES-20261216", since: "1.10.0",
+    note: "p_profile: الحقول المراد تغييرها (القيمة الفارغة تحذف الحقل الاختياري). p_expected_updated_at = updated_at المقروء؛ عدم التطابق VERSION_CHANGED.",
+  },
+  admin_set_payment_policy_consent: {
+    access: "staff:settings.manage", errors: [...COMMON_STAFF, "VALIDATION_FAILED", "INVALID_STATE"],
+    req: "ADMIN-POLICIES-20261216، TEAM-DEC-019", since: "1.10.0",
+    note: "يفعل إلزام موافقة الدفع في begin_listing_payment أو يوقفه. التفعيل يشترط إصدارين ساريين غير مؤقتين من TERMS وPAYMENT_REFUND (وإلا INVALID_STATE، reason = payment_policies_not_published). يُفعّل بعد صدور تطبيق يرسل الموافقة. الرد schemas/payment-settings.",
   },
 };
 

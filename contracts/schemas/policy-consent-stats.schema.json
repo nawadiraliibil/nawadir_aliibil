@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/policy-consent-stats.schema.json",
+  "title": "رد admin_policy_consent_stats",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "generated_at",
+    "profiles_total",
+    "require_payment_consent",
+    "items"
+  ],
+  "properties": {
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "profiles_total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "require_payment_consent": {
+      "type": "boolean"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "document_id",
+          "version",
+          "account_consent_required",
+          "baseline_version",
+          "account_consents_current",
+          "users_satisfied",
+          "payment_acceptances_30d",
+          "payment_acceptances_total"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "TERMS",
+              "PRIVACY",
+              "PAYMENT_REFUND",
+              "ADVERTISING",
+              "COMPLAINTS",
+              "ACCOUNT_DELETION"
+            ]
+          },
+          "document_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "account_consent_required": {
+            "type": "boolean"
+          },
+          "baseline_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "account_consents_current": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "users_satisfied": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payment_acceptances_30d": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "payment_acceptances_total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

@@ -770,6 +770,7 @@ p { text-wrap: pretty; }
 .footer-mail { display: inline-flex; align-items: center; gap: 8px; color: var(--muted-d); text-decoration: none; transition: color .2s; }
 .footer-mail svg { width: 20px; height: 20px; color: var(--gold-d); }
 .footer-mail:hover { color: var(--cream); }
+.footer-legal { width: 100%; padding-top: 14px; border-top: 1px solid rgba(228, 188, 123, .1); font-size: .95rem; }
 .copy { width: 100%; margin: 0; font-size: .92rem; }
 
 /* ---------------------------------------------------------------- صفحة 404 */

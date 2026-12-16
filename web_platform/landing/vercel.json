@@ -20,5 +20,14 @@
       "source": "/assets/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     }
+  ],
+  "rewrites": [
+    { "source": "/policies", "destination": "/api/policies" },
+    { "source": "/terms", "destination": "/api/policy?slug=terms" },
+    { "source": "/privacy", "destination": "/api/policy?slug=privacy" },
+    { "source": "/refund-policy", "destination": "/api/policy?slug=refund-policy" },
+    { "source": "/advertising-policy", "destination": "/api/policy?slug=advertising-policy" },
+    { "source": "/contact", "destination": "/api/policy?slug=contact" },
+    { "source": "/account-deletion", "destination": "/api/policy?slug=account-deletion" }
   ]
 }

@@ -33,6 +33,17 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'promotion.status_changed': 'تغيير حالة دعاية تجارية',
   'promotion.settings_updated': 'تغيير إعدادات عرض الدعايات',
   'payment.settings_updated': 'تغيير إعدادات الدفع',
+  'payment.policy_consent_updated': 'تغيير إلزام الموافقة قبل الدفع',
+  'policy.draft_seeded': 'تهيئة مسودة سياسة (سكربت)',
+  'policy.draft_saved': 'حفظ مسودة سياسة',
+  'policy.draft_discarded': 'حذف مسودة سياسة',
+  'policy.version_restored': 'استعادة إصدار سياسة إلى المسودة',
+  'policy.published': 'نشر إصدار سياسة',
+  'policy.scheduled': 'جدولة إصدار سياسة',
+  'policy.schedule_cancelled': 'إلغاء جدولة إصدار سياسة',
+  'policy.archived': 'أرشفة سياسة',
+  'policy.unarchived': 'إلغاء أرشفة سياسة',
+  'business_profile.updated': 'تعديل بيانات المنشأة',
 }
 
 const LEGACY_ACTIONS = new Set(['listing.approved', 'listing.rejected'])
@@ -56,6 +67,8 @@ export const AUDIT_RESOURCE_LABELS: Record<string, string> = {
   promotion: 'دعاية تجارية',
   promotion_settings: 'إعدادات الدعايات',
   payment_settings: 'إعدادات الدفع',
+  policy: 'سياسة',
+  business_profile: 'بيانات المنشأة',
 }
 
 export const AUDIT_RESOURCE_TYPES = Object.keys(AUDIT_RESOURCE_LABELS)

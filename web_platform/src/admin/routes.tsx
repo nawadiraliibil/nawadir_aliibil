@@ -35,12 +35,17 @@ const AuditPage = lazy(() => import('./features/staff/AuditPage'))
 const PromotionsPage = lazy(() => import('./features/promotions/PromotionsPage'))
 const PromotionEditorPage = lazy(() => import('./features/promotions/PromotionEditorPage'))
 const PaymentsPage = lazy(() => import('./features/payments/PaymentsPage'))
+const PoliciesPage = lazy(() => import('./features/policies/PoliciesPage'))
+const PolicyEditorPage = lazy(() => import('./features/policies/PolicyEditorPage'))
 
 const LISTINGS_CAPS = ['listings.hide', 'listings.review'] as const
 /** الدعايات التجارية (TEAM-DEC-017، العقد 1.6.0). */
 const PROMOTIONS_CAPS = ['promotions.manage'] as const
 /** المدفوعات (TEAM-DEC-019، العقد 1.8.0): الاطلاع بـpayments.read، وتعديل الإعدادات بـsettings.manage. */
 const PAYMENTS_CAPS = ['payments.read', 'settings.manage'] as const
+/** السياسات والمستندات القانونية (ADMIN-POLICIES-20261216، العقد 1.10.0). */
+const POLICIES_CAPS = ['policies.view', 'policies.edit', 'policies.publish', 'policies.consents.read'] as const
+const POLICY_EDITOR_CAPS = ['policies.view', 'policies.edit', 'policies.publish'] as const
 
 /** المسارات نسبية إلى /admin. */
 export const ADMIN_ROUTES: AdminRoute[] = [
@@ -52,6 +57,8 @@ export const ADMIN_ROUTES: AdminRoute[] = [
   { path: 'promotions/new', Component: PromotionEditorPage, caps: PROMOTIONS_CAPS },
   { path: 'promotions/:promotionId', Component: PromotionEditorPage, caps: PROMOTIONS_CAPS },
   { path: 'payments', Component: PaymentsPage, caps: PAYMENTS_CAPS },
+  { path: 'policies', Component: PoliciesPage, caps: POLICIES_CAPS },
+  { path: 'policies/:kind', Component: PolicyEditorPage, caps: POLICY_EDITOR_CAPS },
   { path: 'reports', Component: ReportsPage, caps: ['reports.handle'] },
   { path: 'reports/:reportId', Component: ReportDetailPage, caps: ['reports.handle'] },
   { path: 'ratings', Component: RatingsPage, caps: ['ratings.moderate'] },
@@ -73,6 +80,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/admin/payments', label: 'المدفوعات والاشتراكات', icon: '¤', caps: PAYMENTS_CAPS, group: 'main' },
   { to: '/admin/reports', label: 'البلاغات والردود', icon: '⚑', caps: ['reports.handle'], group: 'moderation' },
   { to: '/admin/ratings', label: 'التقييمات والاعتراضات', icon: '★', caps: ['ratings.moderate'], group: 'moderation' },
+  { to: '/admin/policies', label: 'السياسات والمستندات القانونية', icon: '§', caps: POLICIES_CAPS, group: 'config' },
   { to: '/admin/lookups', label: 'القوائم وأسباب الإشراف', icon: '☰', caps: ['lookups.manage'], group: 'config' },
   { to: '/admin/settings', label: 'الإعدادات والحدود', icon: '⚙', caps: ['settings.manage'], group: 'config' },
   { to: '/admin/staff', label: 'الموظفون والأدوار', icon: '♙', caps: ['staff.manage'], group: 'config' },

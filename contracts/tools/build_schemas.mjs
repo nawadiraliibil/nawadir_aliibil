@@ -391,6 +391,8 @@ const schemas = {
       amount_halalas: { type: "integer", minimum: 100, maximum: 1000000 },
       currency: { const: "SAR" },
       period_days: { type: "integer", minimum: 1, maximum: 366 },
+      // 1.10.0 (ADMIN-POLICIES-20261216): إلزام الموافقة على الشروط وسياسة الدفع قبل الدفع.
+      require_policy_consent: bool,
       updated_at: time,
     }),
   },
@@ -500,6 +502,143 @@ const schemas = {
     ...object({
       enabled: bool, feed_interval: { type: "integer", minimum: 4, maximum: 30 },
       updated_by: nullable(uuid), updated_at: time,
+    }),
+  },
+
+  // السياسات والمستندات القانونية (1.10.0، ADMIN-POLICIES-20261216)
+  "public-policies": {
+    title: "رد get_public_policies",
+    description: "السياسات المنشورة السارية غير المؤرشفة بترتيب العرض، دون المحتوى.",
+    type: "array",
+    items: object({
+      kind: en("policy_kind"), slug: str, name_ar: str, document_id: positive, version: positive,
+      title: str, summary: nullable(str), effective_at: time, published_at: time, is_placeholder: bool,
+    }),
+  },
+
+  "public-policy": {
+    title: "رد get_public_policy",
+    description: "content بصيغة content_format: MARKDOWN وفق api/policy-content.md، أو PLAIN لإصدار قديم بلا محتوى منسق. body نص عادي دائمًا (للإصدارات السابقة من التطبيق).",
+    ...object({
+      kind: en("policy_kind"), slug: str, name_ar: str, document_id: positive, version: positive,
+      title: str, summary: nullable(str), content: str, content_format: { enum: ["PLAIN", "MARKDOWN"] },
+      body: str, change_summary: nullable(str), effective_at: time, published_at: time, is_placeholder: bool,
+    }),
+  },
+
+  "business-profile-public": {
+    title: "رد get_business_profile",
+    description: "الحقول المعبأة فقط؛ غير المعبأ لا يظهر في الرد.",
+    ...object({
+      platform_name: str, legal_name: str, trade_name: str, cr_number: str, unified_number: str,
+      vat_number: str, national_address: str, email: str, phone: str, whatsapp: str,
+      working_hours: str, website: str,
+    }, ["legal_name", "trade_name", "cr_number", "unified_number", "vat_number", "national_address",
+      "email", "phone", "whatsapp", "working_hours", "website"]),
+  },
+
+  "payment-terms": {
+    title: "رد get_payment_terms",
+    description: "ما يعرض قبل الدفع. policies: الإصداران الساريان من TERMS وPAYMENT_REFUND (يرسل معرفاهما إلى accept_payment_policies). policies_complete = false قبل نشر النصين.",
+    ...object({
+      amount_halalas: halalas, currency: { const: "SAR" }, period_days: positive,
+      renewal: { const: "MANUAL" }, enforce_payment: bool, consent_required: bool,
+      consent_valid_minutes: positive,
+      policies: {
+        type: "array", maxItems: 2,
+        items: object({
+          kind: { enum: ["TERMS", "PAYMENT_REFUND"] }, slug: str, document_id: positive, version: positive,
+          title: str, is_placeholder: bool,
+        }),
+      },
+      policies_complete: bool,
+    }),
+  },
+
+  "payment-policies-accepted": {
+    title: "رد accept_payment_policies",
+    description: "الموافقة صالحة حتى valid_until لبدء الدفع (create-payment).",
+    ...object({
+      listing_id: uuid, accepted_at: time, valid_until: time, amount_halalas: halalas,
+      currency: { const: "SAR" }, period_days: positive,
+      document_ids: { type: "array", minItems: 2, maxItems: 2, items: positive },
+    }),
+  },
+
+  "policy-version": {
+    title: "إصدار سياسة في دوال الإدارة",
+    description: "content وbody وcontent_format مع الإصدار الكامل فقط (admin_get_policy_version، والساري والمجدول في admin_get_policy، ورد admin_publish_policy).",
+    ...object({
+      id: positive, kind: en("policy_kind"), version: positive, title: str, summary: nullable(str),
+      change_summary: nullable(str), requires_reconsent: bool, is_placeholder: bool,
+      status: { enum: ["CURRENT", "SUPERSEDED", "SCHEDULED", "WITHDRAWN"] },
+      published_at: time, effective_at: time, published_by: nullable(uuid), published_by_email: nullable(str),
+      restored_from_id: nullable(positive), withdrawn_at: nullable(time), withdrawn_by: nullable(uuid),
+      withdrawn_reason: nullable(str), content_length: count,
+      content: str, body: str, content_format: { enum: ["PLAIN", "MARKDOWN"] },
+      returned_to_draft: bool,
+    }, ["content", "body", "content_format", "returned_to_draft"]),
+  },
+
+  "policy-draft": {
+    title: "مسودة سياسة في دوال الإدارة",
+    description: "content مع المسودة الكاملة فقط (admin_get_policy، ورد الحفظ والاستعادة).",
+    ...object({
+      kind: en("policy_kind"), title: str, summary: nullable(str), change_summary: nullable(str),
+      requires_reconsent: bool, based_on_id: nullable(positive), restored_from_id: nullable(positive),
+      lock_version: positive, created_at: time, created_by: nullable(uuid), updated_at: time,
+      updated_by: nullable(uuid), updated_by_email: nullable(str), content_length: count,
+      unresolved_placeholders: bool, content: str,
+    }, ["content"]),
+  },
+
+  "policy-admin": {
+    title: "عنصر في رد admin_list_policies، ورد admin_get_policy وadmin_set_policy_archived",
+    ...object({
+      kind: en("policy_kind"), slug: str, name_ar: str, public_path: str, sort_order: int,
+      is_archived: bool, archived_at: nullable(time),
+      status: { enum: ["DRAFT", "PUBLISHED", "SCHEDULED", "ARCHIVED"] },
+      current: nullable({ $ref: "policy-version.schema.json" }),
+      scheduled: nullable({ $ref: "policy-version.schema.json" }),
+      draft: nullable({ $ref: "policy-draft.schema.json" }),
+      latest_version: nullable(positive), last_modified_at: nullable(time),
+      last_modified_by: nullable(uuid), last_modified_by_email: nullable(str),
+    }),
+  },
+
+  "business-profile-admin": {
+    title: "رد admin_get_business_profile وadmin_update_business_profile",
+    ...object({
+      platform_name: str, legal_name: nullable(str), trade_name: nullable(str), cr_number: nullable(str),
+      unified_number: nullable(str), vat_number: nullable(str), national_address: nullable(str),
+      email: nullable(str), phone: nullable(str), whatsapp: nullable(str), working_hours: nullable(str),
+      website: nullable(str), updated_at: time, updated_by: nullable(uuid), updated_by_email: nullable(str),
+    }),
+  },
+
+  "policy-consent-admin": {
+    title: "عنصر في رد admin_list_policy_consents",
+    description: "لا أرقام هواتف. حقول الدفع لسياق PAYMENT فقط.",
+    ...object({
+      id: positive, user_id: uuid, user_display_name: nullable(str), document_id: positive,
+      kind: en("policy_kind"), version: positive, accepted_at: time,
+      context: { enum: ["ACCOUNT", "PAYMENT"] }, channel: nullable({ enum: ["WEB", "ANDROID", "IOS"] }),
+      listing_id: nullable(uuid), quoted_amount_halalas: nullable(halalas), quoted_period_days: nullable(positive),
+    }),
+  },
+
+  "policy-consent-stats": {
+    title: "رد admin_policy_consent_stats",
+    ...object({
+      generated_at: time, profiles_total: count, require_payment_consent: bool,
+      items: {
+        type: "array",
+        items: object({
+          kind: en("policy_kind"), document_id: positive, version: positive, account_consent_required: bool,
+          baseline_version: nullable(positive), account_consents_current: count, users_satisfied: nullable(count),
+          payment_acceptances_30d: count, payment_acceptances_total: count,
+        }),
+      },
     }),
   },
 };

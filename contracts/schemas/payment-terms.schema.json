@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/payment-terms.schema.json",
+  "title": "رد get_payment_terms",
+  "description": "ما يعرض قبل الدفع. policies: الإصداران الساريان من TERMS وPAYMENT_REFUND (يرسل معرفاهما إلى accept_payment_policies). policies_complete = false قبل نشر النصين.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "amount_halalas",
+    "currency",
+    "period_days",
+    "renewal",
+    "enforce_payment",
+    "consent_required",
+    "consent_valid_minutes",
+    "policies",
+    "policies_complete"
+  ],
+  "properties": {
+    "amount_halalas": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "بالهللات (100 = ريال)"
+    },
+    "currency": {
+      "const": "SAR"
+    },
+    "period_days": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "renewal": {
+      "const": "MANUAL"
+    },
+    "enforce_payment": {
+      "type": "boolean"
+    },
+    "consent_required": {
+      "type": "boolean"
+    },
+    "consent_valid_minutes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "policies": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "slug",
+          "document_id",
+          "version",
+          "title",
+          "is_placeholder"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "TERMS",
+              "PAYMENT_REFUND"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "document_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string"
+          },
+          "is_placeholder": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "policies_complete": {
+      "type": "boolean"
+    }
+  }
+}

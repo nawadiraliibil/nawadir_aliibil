@@ -9,6 +9,8 @@ export interface PaymentSettings {
   amount_halalas: number
   currency: 'SAR'
   period_days: number
+  /** العقد 1.10.0: إلزام الموافقة على الشروط وسياسة الدفع قبل الدفع (يدار من قسم السياسات). */
+  require_policy_consent?: boolean
   updated_at: string
 }
 

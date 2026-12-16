@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/business-profile-public.schema.json",
+  "title": "رد get_business_profile",
+  "description": "الحقول المعبأة فقط؛ غير المعبأ لا يظهر في الرد.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "platform_name"
+  ],
+  "properties": {
+    "platform_name": {
+      "type": "string"
+    },
+    "legal_name": {
+      "type": "string"
+    },
+    "trade_name": {
+      "type": "string"
+    },
+    "cr_number": {
+      "type": "string"
+    },
+    "unified_number": {
+      "type": "string"
+    },
+    "vat_number": {
+      "type": "string"
+    },
+    "national_address": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "whatsapp": {
+      "type": "string"
+    },
+    "working_hours": {
+      "type": "string"
+    },
+    "website": {
+      "type": "string"
+    }
+  }
+}

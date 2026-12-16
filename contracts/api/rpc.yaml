@@ -10,15 +10,25 @@
 # الأخطاء: الرمز في message والتفاصيل JSON في details بحالة SQL ‏P0001؛
 # انظر api/errors.json. الرد jsonb ما لم يذكر غير ذلك.
 
-version: "1.9.0"
+version: "1.10.0"
 functions:
-  accept_policies:
-    description: "تسجيل موافقة صاحب الجلسة على نصوص سارية. تكرار الطلب لا يغير تاريخ الموافقة."
+  accept_payment_policies:
+    description: "موافقة المالك قبل الدفع على إصداري الشروط والدفع والاسترداد الساريين بالسعر والمدة المعروضين؛ صالحة 60 دقيقة."
     access: "user"
-    arguments: "p_document_ids integer[]"
+    arguments: "p_listing_id uuid, p_document_ids integer[], p_amount_halalas integer, p_period_days integer, p_channel text DEFAULT NULL::text"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, ACCOUNT_SUSPENDED, NOT_FOUND, INVALID_STATE, VALIDATION_FAILED, POLICIES_NOT_ACCEPTED, RATE_LIMITED]
+    note: "يسجل موافقة المالك قبل الدفع على إصداري TERMS وPAYMENT_REFUND الساريين (p_document_ids من get_payment_terms) بالمبلغ والمدة المعروضين، مرتبطة بالإعلان والقناة. الإصدار أو السعر المختلف POLICIES_NOT_ACCEPTED بالتفاصيل الحالية (reason: policy_changed | price_changed) فيعيد التطبيق العرض ويطلب التأكيد. INVALID_STATE (reason = payment_policies_not_published) قبل نشر النصين. صالحة 60 دقيقة لـcreate-payment. حد 20 في الساعة. الرد schemas/payment-policies-accepted."
+    requirement: "ADMIN-POLICIES-20261216، TEAM-DEC-019"
+    since: "1.10.0"
+  accept_policies:
+    description: "تسجيل موافقة صاحب الجلسة على نصوص سارية، بقناة اختيارية (WEB|ANDROID|IOS). تكرار الطلب لا يغير تاريخ الموافقة."
+    access: "user"
+    arguments: "p_document_ids integer[], p_channel text DEFAULT NULL::text"
     returns: "jsonb"
     errors: [AUTH_REQUIRED, FORBIDDEN, VALIDATION_FAILED]
     idempotency: "تكرار الموافقة على النص نفسه لا يغير تاريخها."
+    note: "1.10.0: p_channel اختياري (WEB | ANDROID | IOS) يسجل قناة الموافقة؛ الاستدعاء القديم بـp_document_ids وحده يعمل كما كان. تقبل الإصدارات السارية فقط (أي نوع)؛ الموافقة سجل حساب (context = ACCOUNT) لا يعدل."
     requirement: "AD-FR-003"
     since: "0.1.0"
   add_favorite:
@@ -56,6 +66,15 @@ functions:
     errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND, INVALID_STATE, VALIDATION_FAILED]
     requirement: "AD-FR-019"
     since: "0.3.0"
+  admin_cancel_scheduled_policy:
+    description: "يسحب إصدارًا مجدولًا قبل سريانه، ويعيد نصه إلى المسودة إن لم توجد مسودة."
+    access: "staff:policies.publish"
+    arguments: "p_document_id integer, p_reason text DEFAULT NULL::text"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND, INVALID_STATE, VALIDATION_FAILED]
+    note: "يسحب إصدارًا مجدولًا قبل سريانه (يبقى في السجل WITHDRAWN). returned_to_draft = true إن أعيد نصه إلى المسودة."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
   admin_close_report:
     description: "يغلق بلاغًا بسبب وردّ للمبلغ وملاحظة داخلية، ويُشعر المبلغ. القدرة: reports.handle."
     access: "staff:reports.handle"
@@ -73,6 +92,14 @@ functions:
     note: "p_decision: ACCEPTED يخفي التقييم بسبب إلزامي (RATING_HIDE)، REJECTED يبقيه."
     requirement: "AD-FR-036"
     since: "1.0.0"
+  admin_discard_policy_draft:
+    description: "يحذف مسودة السياسة؛ الإصدارات المنشورة لا تتأثر."
+    access: "staff:policies.edit"
+    arguments: "p_kind text, p_expected_lock_version integer"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND, VERSION_CHANGED]
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
   admin_get_account:
     description: "تفاصيل حساب مستخدم مع هاتف الدخول وعدد إعلاناته بحسب الحالة. القدرة: accounts.manage."
     access: "staff:accounts.manage"
@@ -81,6 +108,14 @@ functions:
     errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND]
     requirement: "AD-FR-018"
     since: "0.1.0"
+  admin_get_business_profile:
+    description: "بيانات المنشأة كاملة مع آخر تعديل."
+    access: "staff:policies.view|policies.edit|policies.publish"
+    arguments: ""
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED]
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
   admin_get_listing_review:
     description: "تفاصيل إعلان للمراجعة مع بصمة النسخة. القدرة: listings.review أو listings.hide."
     access: "staff:listings.review|listings.hide"
@@ -107,6 +142,24 @@ functions:
     note: "الرد وفق schemas/payment-settings: enforce_payment وamount_halalas وcurrency (SAR) وperiod_days وupdated_at."
     requirement: "TEAM-DEC-019"
     since: "1.8.0"
+  admin_get_policy:
+    description: "سياسة واحدة بمسودتها وإصدارها الساري والمجدول كاملة المحتوى."
+    access: "staff:policies.view|policies.edit|policies.publish"
+    arguments: "p_kind text"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND]
+    note: "p_kind: TERMS | PRIVACY | PAYMENT_REFUND | ADVERTISING | COMPLAINTS | ACCOUNT_DELETION. كعنصر القائمة، والمسودة والساري والمجدول بمحتواها."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
+  admin_get_policy_version:
+    description: "إصدار منشور واحد بمحتواه."
+    access: "staff:policies.view|policies.edit|policies.publish"
+    arguments: "p_document_id integer"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND]
+    note: "الإصدار بمحتواه: content وbody وcontent_format."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
   admin_get_promotion:
     description: "دعاية واحدة للموظف."
     access: "staff:promotions.manage"
@@ -190,6 +243,33 @@ functions:
     note: "مصفوفة schemas/payment-admin، الأحدث إنشاءً أولًا. p_status: INITIATED | PAID أو فارغ؛ p_query (حتى 100): تطابق تام لمرجع الإعلان العام أو معرفه أو معرف الدفعة أو مرجع ميسر (الفاتورة أو الدفعة، دون حساسية حالة)، أو جزء من العنوان أو اسم المعلن؛ p_limit 1..200؛ الصفحة التالية بتمرير created_at وid لآخر عنصر معًا. لا بيانات بطاقات ولا رابط الفاتورة."
     requirement: "TEAM-DEC-019"
     since: "1.8.0"
+  admin_list_policies:
+    description: "قائمة السياسات الست بحالتها (مسودة، منشورة، مجدولة، مؤرشفة) وإصدارها الساري والمجدول والمسودة دون المحتوى."
+    access: "staff:policies.view|policies.edit|policies.publish|policies.consents.read"
+    arguments: ""
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED]
+    note: "مصفوفة schemas/policy-admin بترتيب العرض. status: DRAFT (لم ينشر لها إصدار) | PUBLISHED | SCHEDULED | ARCHIVED؛ current وscheduled وdraft دون المحتوى."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
+  admin_list_policy_consents:
+    description: "سجل الموافقات، الأحدث أولًا، بمؤشر id. لا يعرض أرقام الهواتف."
+    access: "staff:policies.consents.read"
+    arguments: "p_document_id integer DEFAULT NULL::integer, p_user_id uuid DEFAULT NULL::uuid, p_context text DEFAULT NULL::text, p_limit integer DEFAULT 50, p_before_id bigint DEFAULT NULL::bigint"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, VALIDATION_FAILED]
+    note: "الأحدث أولًا؛ p_context: ACCOUNT | PAYMENT؛ p_limit 1..200؛ الصفحة التالية بـp_before_id = id آخر عنصر. لا أرقام هواتف."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
+  admin_list_policy_versions:
+    description: "إصدارات السياسة كلها، الأحدث أولًا، دون المحتوى."
+    access: "staff:policies.view|policies.edit|policies.publish"
+    arguments: "p_kind text"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND]
+    note: "الإصدارات كلها، الأحدث أولًا، دون المحتوى. status: CURRENT | SUPERSEDED | SCHEDULED | WITHDRAWN."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
   admin_list_promotions:
     description: "قائمة الدعايات للموظف، الأحدث تعديلًا أولًا، بمؤشر (updated_at, id)."
     access: "staff:promotions.manage"
@@ -208,6 +288,23 @@ functions:
     note: "الرد وفق schemas/payment-stats: الإعدادات، والإيراد (الشهر الجاري بتوقيت الرياض، آخر 30 يومًا، الإجمالي)، وآخر ستة أشهر (YYYY-MM، الأقدم أولًا)، والاشتراكات (السارية، المنتهية خلال 7 أيام، المنشورة المتأخرة التي لم تؤرشف بعد، المؤرشفة بالانتهاء)، والمنشور بلا اشتراك قط، والدفعات غير المكتملة خلال 24 ساعة. المبالغ بالهللات."
     requirement: "TEAM-DEC-019"
     since: "1.8.0"
+  admin_policy_consent_stats:
+    description: "إحصاءات الموافقات على الإصدارات السارية: موافقات الحساب والمستوفون وموافقات الدفع."
+    access: "staff:policies.consents.read"
+    arguments: ""
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED]
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
+  admin_publish_policy:
+    description: "يعتمد المسودة المحفوظة إصدارًا جديدًا ثابتًا: فوريًا أو مجدولًا (p_effective_at). يرفض علامات الاستكمال."
+    access: "staff:policies.publish"
+    arguments: "p_kind text, p_expected_lock_version integer, p_effective_at timestamp with time zone DEFAULT NULL::timestamp with time zone"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND, INVALID_STATE, VALIDATION_FAILED, VERSION_CHANGED]
+    note: "ذري: إصدار جديد ثابت من المسودة المحفوظة ثم حذفها. p_effective_at فارغ أو ماضٍ = فوري؛ مستقبلي (حتى 365 يومًا) = مجدول، وإصدار مجدول واحد لكل سياسة. INVALID_STATE (reason: archived | no_draft | scheduled_exists). VALIDATION_FAILED: علامات استكمال أو مشكلات المحتوى (content_problems)، أو ملخص التعديلات الإلزامي لغير الإصدار الأول (reason = change_summary_required). الإصدار الأول والنص الأول بعد نص مؤقت يطلبان الموافقة دائمًا."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
   admin_publish_settings:
     description: "نشر مسودة الإعدادات بإصدار جديد. ذري مع حدود التخزين. القدرة: settings.manage."
     access: "staff:settings.manage"
@@ -241,6 +338,15 @@ functions:
     errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, VALIDATION_FAILED, NOT_FOUND]
     requirement: "AD-FR-037"
     since: "0.1.0"
+  admin_restore_policy_version:
+    description: "ينسخ نص إصدار سابق إلى المسودة لينشر إصدارًا جديدًا؛ لا يعدل الإصدار القديم."
+    access: "staff:policies.edit"
+    arguments: "p_document_id integer, p_expected_lock_version integer DEFAULT NULL::integer"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND, VERSION_CHANGED]
+    note: "ينسخ نص إصدار إلى المسودة (تستبدل القائمة بشرط قفلها) لينشر إصدارًا جديدًا؛ لا يعدل أي إصدار منشور."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
   admin_review_queue:
     description: "مهملة (TEAM-DEC-013): تعيد مصفوفة فارغة دائمًا لأنه لا إعلان قيد المراجعة. استخدم admin_list_listings."
     access: "staff:listings.review"
@@ -266,6 +372,15 @@ functions:
     errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND, INVALID_STATE, VALIDATION_FAILED, BELOW_HARD_MINIMUM]
     requirement: "AD-FR-037"
     since: "0.1.0"
+  admin_save_policy_draft:
+    description: "يحفظ مسودة السياسة بقفل تفاؤلي (p_expected_lock_version: NULL لمسودة جديدة). لا ينشر شيئًا."
+    access: "staff:policies.edit"
+    arguments: "p_kind text, p_title text, p_content text, p_summary text DEFAULT NULL::text, p_change_summary text DEFAULT NULL::text, p_requires_reconsent boolean DEFAULT false, p_expected_lock_version integer DEFAULT NULL::integer"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND, VALIDATION_FAILED, VERSION_CHANGED]
+    note: "المحتوى وفق api/policy-content.md (علامات [[...]] مسموحة في المسودة). VALIDATION_FAILED بالحقول (p_title، p_content، p_summary، p_change_summary) وcontent_problems. p_expected_lock_version: NULL لإنشاء مسودة، أو قفل المسودة التي حُررت؛ عدم التطابق VERSION_CHANGED بـcurrent_lock_version وupdated_at وupdated_by_email. يعيد المسودة بمحتواها ولا ينشر شيئًا."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
   admin_save_promotion:
     description: "إنشاء دعاية (p_id فارغ) أو تعديلها؛ يتحقق من كل الحقول ويعيد الصف."
     access: "staff:promotions.manage"
@@ -283,6 +398,24 @@ functions:
     errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, VALIDATION_FAILED, NOT_FOUND]
     requirement: "AD-FR-037"
     since: "0.1.0"
+  admin_set_payment_policy_consent:
+    description: "يفعل إلزام الموافقة على الشروط وسياسة الدفع والاسترداد قبل الدفع أو يوقفه."
+    access: "staff:settings.manage"
+    arguments: "p_required boolean, p_note text DEFAULT NULL::text"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, VALIDATION_FAILED, INVALID_STATE]
+    note: "يفعل إلزام موافقة الدفع في begin_listing_payment أو يوقفه. التفعيل يشترط إصدارين ساريين غير مؤقتين من TERMS وPAYMENT_REFUND (وإلا INVALID_STATE، reason = payment_policies_not_published). يُفعّل بعد صدور تطبيق يرسل الموافقة. الرد schemas/payment-settings."
+    requirement: "ADMIN-POLICIES-20261216، TEAM-DEC-019"
+    since: "1.10.0"
+  admin_set_policy_archived:
+    description: "يؤرشف سياسة غير إلزامية أو يعيدها؛ المؤرشفة لا تظهر في الصفحات العامة ولا التطبيق."
+    access: "staff:policies.publish"
+    arguments: "p_kind text, p_archived boolean, p_reason text DEFAULT NULL::text"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND, INVALID_STATE, VALIDATION_FAILED]
+    note: "TERMS وPRIVACY وPAYMENT_REFUND لا تؤرشف (INVALID_STATE، reason = required_policy)."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
   admin_set_promotion_status:
     description: "تغيير حالة الدعاية: ACTIVE أو PAUSED أو ARCHIVED."
     access: "staff:promotions.manage"
@@ -341,6 +474,15 @@ functions:
     errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, NOT_FOUND, INVALID_STATE, VALIDATION_FAILED]
     requirement: "AD-FR-036"
     since: "1.0.0"
+  admin_update_business_profile:
+    description: "يحدث بيانات المنشأة (القيمة الفارغة تحذف الحقل) ويمنع الكتابة فوق تعديل متزامن."
+    access: "staff:policies.publish"
+    arguments: "p_profile jsonb, p_expected_updated_at timestamp with time zone"
+    returns: "jsonb"
+    errors: [AUTH_REQUIRED, FORBIDDEN, MFA_REQUIRED, VALIDATION_FAILED, VERSION_CHANGED]
+    note: "p_profile: الحقول المراد تغييرها (القيمة الفارغة تحذف الحقل الاختياري). p_expected_updated_at = updated_at المقروء؛ عدم التطابق VERSION_CHANGED."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
   admin_update_payment_settings:
     description: "تعديل إعدادات الدفع؛ يسري فورًا ويسجل. المبلغ 100..1000000 هللة، المدة 1..366 يومًا. القدرة: settings.manage."
     access: "staff:settings.manage"
@@ -444,13 +586,13 @@ functions:
     requirement: "TEAM-DEC-019"
     since: "1.7.0"
   begin_listing_payment:
-    description: "service_role فقط: يبدأ دفعة اشتراك لإعلان المالك؛ وفي مسار الفاتورة (p_direct=false) يعيد دفعة حديثة قائمة. حد 10 دفعات/ساعة للمستخدم."
+    description: "service_role فقط: يبدأ دفعة اشتراك لإعلان المالك؛ وفي مسار الفاتورة (p_direct=false) يعيد دفعة حديثة قائمة. حد 10 دفعات/ساعة للمستخدم. يتحقق من موافقة الدفع حين require_policy_consent ويحفظ الإصدارات الموافق عليها."
     access: "service"
     arguments: "p_user uuid, p_listing_id uuid, p_direct boolean DEFAULT false"
     returns: "jsonb"
     errors: [NOT_FOUND, INVALID_STATE, ACCOUNT_SUSPENDED, RATE_LIMITED]
     idempotency: "دفعة حديثة (أقل من 30 دقيقة) بفاتورة قائمة تعاد ولا تنشأ فاتورة ثانية."
-    note: "لا يستدعيها العميل؛ تستدعيها دالة Edge ‏create-payment."
+    note: "لا يستدعيها العميل؛ تستدعيها دالة Edge ‏create-payment. 1.10.0: حين payment_settings.require_policy_consent ترفع POLICIES_NOT_ACCEPTED (reason = missing) إن لم توجد موافقة دفع خلال 60 دقيقة على الإصدارين الساريين بالسعر والمدة الحاليين (accept_payment_policies)؛ وفي كل الأحوال تحفظ الإصدارات الموافق عليها في الدفعة إن وجدت."
     requirement: "TEAM-DEC-019"
     since: "1.7.0"
   block_user:
@@ -586,12 +728,22 @@ functions:
     idempotency: "التكرار آمن."
     requirement: "AD-FR-026"
     since: "0.3.0"
+  get_business_profile:
+    description: "بيانات المنشأة المعبأة فقط (الحقول الفارغة لا تظهر)."
+    access: "anon"
+    arguments: ""
+    returns: "jsonb"
+    errors: []
+    note: "بيانات المنشأة المعبأة فقط (schemas/business-profile-public)؛ الحقل غير المعبأ لا يظهر في الرد."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
   get_current_policies:
     description: "النصوص السارية للشروط والخصوصية. متاحة للزائر والمستخدم."
     access: "anon"
     arguments: ""
     returns: "jsonb"
     errors: []
+    note: "1.10.0: يبقى على نوعي TERMS وPRIVACY بالحقول نفسها (body نص عادي) للإصدارات الحالية من التطبيق. بقية السياسات ومحتواها المنسق عبر get_public_policies وget_public_policy."
     requirement: "AD-FR-003"
     since: "0.1.0"
   get_listing:
@@ -620,6 +772,33 @@ functions:
     errors: [AUTH_REQUIRED, FORBIDDEN]
     requirement: "AD-FR-003"
     since: "0.1.0"
+  get_payment_terms:
+    description: "شروط الدفع المعروضة قبل الدفع: المبلغ بالهللات والمدة والتجديد اليدوي وإصدارا الشروط والاسترداد."
+    access: "anon"
+    arguments: ""
+    returns: "jsonb"
+    errors: []
+    note: "ما يعرض قبل الدفع (schemas/payment-terms): amount_halalas وcurrency وperiod_days من إعدادات الدفع، وrenewal = MANUAL، وconsent_required، وconsent_valid_minutes = 60، وpolicies (TERMS وPAYMENT_REFUND الساريان بمعرفيهما)، وpolicies_complete."
+    requirement: "ADMIN-POLICIES-20261216، TEAM-DEC-019"
+    since: "1.10.0"
+  get_public_policies:
+    description: "قائمة السياسات المنشورة السارية للمركز العام والتطبيق، دون المحتوى."
+    access: "anon"
+    arguments: ""
+    returns: "jsonb"
+    errors: []
+    note: "مصفوفة schemas/public-policies: السياسات المنشورة السارية غير المؤرشفة دون المحتوى، بترتيب العرض. لا تعرض المسودات ولا المجدولة قبل سريانها."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
+  get_public_policy:
+    description: "النص الساري لسياسة بمسارها العام (terms، privacy، refund-policy، advertising-policy، contact، account-deletion)."
+    access: "anon"
+    arguments: "p_slug text"
+    returns: "jsonb"
+    errors: [NOT_FOUND]
+    note: "p_slug: terms | privacy | refund-policy | advertising-policy | contact | account-deletion. الرد schemas/public-policy: content بصيغة content_format (MARKDOWN وفق api/policy-content.md، أو PLAIN لإصدار قديم)، وbody نص عادي دائمًا. غير الموجودة أو المؤرشفة أو التي لم يسر لها إصدار NOT_FOUND."
+    requirement: "ADMIN-POLICIES-20261216"
+    since: "1.10.0"
   get_published_settings:
     description: "الإصدار المنشور من الإعدادات مع القوائم الفعالة. متاح للزائر والمستخدم."
     access: "anon"

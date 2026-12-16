@@ -81,7 +81,11 @@
           "kind": {
             "enum": [
               "TERMS",
-              "PRIVACY"
+              "PRIVACY",
+              "PAYMENT_REFUND",
+              "ADVERTISING",
+              "COMPLAINTS",
+              "ACCOUNT_DELETION"
             ]
           },
           "version": {

@@ -9,6 +9,7 @@
     "amount_halalas",
     "currency",
     "period_days",
+    "require_policy_consent",
     "updated_at"
   ],
   "properties": {
@@ -27,6 +28,9 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 366
+    },
+    "require_policy_consent": {
+      "type": "boolean"
     },
     "updated_at": {
       "type": "string",

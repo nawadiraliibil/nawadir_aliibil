@@ -8,7 +8,7 @@
   "account_status": ["ACTIVE", "SUSPENDED"],
   "staff_role": ["MODERATOR", "ADMIN"],
   "notification_category": ["LISTING_STATUS", "ACCOUNT", "REPORTS", "FOLLOWS", "MESSAGES", "COMMENTS", "RATINGS"],
-  "policy_kind": ["TERMS", "PRIVACY"],
+  "policy_kind": ["TERMS", "PRIVACY", "PAYMENT_REFUND", "ADVERTISING", "COMPLAINTS", "ACCOUNT_DELETION"],
   "review_decision": ["APPROVED", "REJECTED", "HIDDEN", "UNHIDDEN"],
   "promotion_status": ["ACTIVE", "PAUSED", "ARCHIVED"],
   "promotion_action": ["URL", "WHATSAPP", "CALL", "NONE"],

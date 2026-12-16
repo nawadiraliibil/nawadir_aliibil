@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/public-policies.schema.json",
+  "title": "رد get_public_policies",
+  "description": "السياسات المنشورة السارية غير المؤرشفة بترتيب العرض، دون المحتوى.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "slug",
+      "name_ar",
+      "document_id",
+      "version",
+      "title",
+      "summary",
+      "effective_at",
+      "published_at",
+      "is_placeholder"
+    ],
+    "properties": {
+      "kind": {
+        "enum": [
+          "TERMS",
+          "PRIVACY",
+          "PAYMENT_REFUND",
+          "ADVERTISING",
+          "COMPLAINTS",
+          "ACCOUNT_DELETION"
+        ]
+      },
+      "slug": {
+        "type": "string"
+      },
+      "name_ar": {
+        "type": "string"
+      },
+      "document_id": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "title": {
+        "type": "string"
+      },
+      "summary": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effective_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "published_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "is_placeholder": {
+        "type": "boolean"
+      }
+    }
+  }
+}

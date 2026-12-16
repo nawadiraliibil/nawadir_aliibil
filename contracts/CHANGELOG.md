@@ -2,6 +2,79 @@
 
 سجل إضافة فقط. الأحدث في الأعلى. كل قيد يذكر المهمة والترحيلات المرتبطة.
 
+## 1.10.0 — 2026-12-16
+
+السياسات والمستندات القانونية، وموافقة الدفع، وبيانات المنشأة (ADMIN-POLICIES-20261216؛ TEAM-DEC-023؛ INT-015). **إضافي غير كاسر.** إسناد صريح من المالك لـ`supabase/` و`contracts/` في هذه المهمة، على مشروع التطوير فقط. الترحيلات الثلاثة منشورة على مشروع التطوير عبر MCP بعد تشغيلها مع اختباراتها في معاملة متراجع عنها: `20261216172713_policy_kinds` و`20261216174143_policy_management` و`20261216181300_policy_function_comments` (تعليقات الدوال فقط). **لم تطبق على الإنتاج.**
+
+- `policy_kind` يضيف `PAYMENT_REFUND` و`ADVERTISING` و`COMPLAINTS` و`ACCOUNT_DELETION` (`api/enums.json`). القيمتان القديمتان كما هما.
+- جداول جديدة بلا وصول مباشر لأي دور عميل:
+  - `policies`: ست سياسات بمسارات عامة ثابتة: `terms` و`privacy` و`refund-policy` و`advertising-policy` و`contact` و`account-deletion`.
+  - `policy_drafts`: مسودة واحدة لكل سياسة بقفل `lock_version` يمنع الكتابة فوق تعديل متزامن.
+  - `business_profile`: صف واحد. عبئ اسم المنصة والبريد والموقع فقط، والبقية تنتظر المالك.
+- `policy_documents` يتوسع بإضافة أعمدة فقط: `content` (Markdown مقيد، `api/policy-content.md`) و`summary` و`change_summary` و`requires_reconsent` و`effective_at` (النشر المجدول) و`published_by` و`restored_from_id` و`withdrawn_*`.
+  - مشغل يمنع تعديل الإصدار المنشور بأثر رجعي.
+  - `body` يولده الخادم من `content` نصًا عاديًا للإصدارات القديمة من التطبيق.
+- `policy_consents` (إضافة فقط، ومشغل يمنع التعديل): `id` و`context` (`ACCOUNT`|`PAYMENT`) و`channel` (`WEB`|`ANDROID`|`IOS`) و`listing_id` و`quoted_amount_halalas` و`quoted_period_days`. المستخدم يقرأ صفوفه كما كان، والآن مع هذه الأعمدة.
+- `payment_settings.require_policy_consent` مغلق افتراضيًا. `listing_payments.policy_document_ids` و`policy_accepted_at` يربطان الدفعة بالإصدارات التي وافق عليها المعلن.
+- القدرات الجديدة: `policies.view` و`policies.edit` و`policies.publish` (تشمل بيانات المنشأة) و`policies.consents.read`. المدير يملكها ضمنًا، وتمنح للمشرف من شاشة الموظفين. تبديل موافقة الدفع بالقدرة القائمة `settings.manage`.
+- دوال عامة (زائر ومستخدم):
+  - `get_public_policies` و`get_public_policy(p_slug)`. السياسة غير المنشورة أو المؤرشفة أو التي لم تسر بعد ترفع `NOT_FOUND`.
+  - `get_business_profile`: الحقول المعبأة فقط.
+  - `get_payment_terms`: المبلغ والمدة من إعدادات الدفع، والتجديد `MANUAL`، وإصدارا الشروط والاسترداد الساريان، و`consent_required`.
+- دوال المستخدم:
+  - `accept_payment_policies(p_listing_id, p_document_ids, p_amount_halalas, p_period_days, p_channel)`: يرفض إن تغير الإصدار أو السعر، والموافقة صالحة 60 دقيقة.
+  - `accept_policies(p_document_ids, p_channel default null)`: **التوقيع تغير** بحذف الدالة وإعادة إنشائها، والاستدعاء القديم بالوسيط الواحد يعمل كما كان.
+- **سلوك محفوظ للإصدارات الحالية:**
+  - `get_current_policies` يبقى على `TERMS` و`PRIVACY` فقط، بالشكل نفسه.
+  - `begin_listing_payment` لا يتغير ما دام `require_policy_consent` مغلقًا.
+  - عند التفعيل يرفع `begin_listing_payment` الرمز القائم `POLICIES_NOT_ACCEPTED`. تفاصيله: `context` = `PAYMENT`، و`reason`: `missing` أو `policy_changed` أو `price_changed`، و`document_ids`، و`amount_halalas`، و`currency`، و`period_days` (`api/errors.json`).
+  - لا رمز خطأ جديد. **ملاحظة:** `_shared/http.ts` في دوال Edge لا يعرف هذا الرمز فيعيد HTTP 500 والجسم سليم. سجلت مهمة خلفية لتعيينه إلى 409.
+  - التفعيل مشروط بنشر الشروط وسياسة الدفع والاسترداد نهائيتين (لا نص مؤقت)، **وبعد صدور إصدار الجوال الذي يرسل الموافقة**.
+- دوال الإدارة الخمس عشرة:
+  - `admin_list_policies` و`admin_get_policy` و`admin_list_policy_versions` و`admin_get_policy_version`.
+  - `admin_save_policy_draft` و`admin_discard_policy_draft` و`admin_restore_policy_version` و`admin_publish_policy` (فوري أو مجدول) و`admin_cancel_scheduled_policy` و`admin_set_policy_archived`.
+  - `admin_policy_consent_stats` و`admin_list_policy_consents` (بلا أرقام هواتف).
+  - `admin_get_business_profile` و`admin_update_business_profile`.
+  - `admin_set_payment_policy_consent`.
+- أحداث سجل الإجراءات:
+  - `policy.draft_seeded` و`policy.draft_saved` و`policy.draft_discarded` و`policy.version_restored`.
+  - `policy.published` و`policy.scheduled` و`policy.schedule_cancelled` و`policy.archived` و`policy.unarchived`.
+  - `business_profile.updated` و`payment.policy_consent_updated`.
+- النشر يحدّث الموقع والتطبيق دون إصدار جديد. النشر يرفض المحتوى الذي فيه علامات `[[...]]` أو HTML أو روابط غير مسموحة، كما في `private.policy_content_problems`.
+- المخططات الجديدة:
+  - `public-policies` و`public-policy` و`business-profile-public` و`payment-terms` و`payment-policies-accepted`.
+  - `policy-version` و`policy-draft` و`policy-admin` و`business-profile-admin` و`policy-consent-admin` و`policy-consent-stats`.
+  - محدثة: `payment-settings` (`require_policy_consent`) و`account` (قيم `policy_kind`). بقية ملفات `schemas/` أعيد توليدها دون تغيير في المحتوى (نهايات الأسطر فقط).
+- `api/policy-content.md`: مواصفة النص المنسق والعرض.
+- `fixtures/policy-content.json`: عشر حالات مطابقة يلتزم بها كل عارض.
+  - على مشروع التطوير تطابق `private.policy_content_problems` و`policy_plain_text` العارض المرجعي في الحالات العشر.
+  - العارض المرجعي: `web_platform/landing/lib/policy-markdown.mjs`.
+- أمثلة من ردود مشروع التطوير الفعلية:
+  - `public-policies.json` و`public-policy.json` (النصان المؤقتان للشروط والخصوصية).
+  - `payment-terms.json` و`business-profile-public.json`.
+  - `admin-whoami.json`: أضيفت القدرات الأربع، فصارت 18.
+  - **تحققت بـajv مقابل المخططات** (`ajv-cli@5` و`ajv-formats@3`، draft 2020-12): الأمثلة الأربعة الجديدة صالحة، وكذلك `account-new.json` و`account-ready.json` بعد تحديث مخطط `account`.
+  - فحص عكسي: ست نسخ مُفسدة عمدًا رُفضت كلها، منها حقل إداري (`updated_by_email`) في بيانات المنشأة العامة، و`renewal` غير `MANUAL`.
+  - المخططات الإدارية السبعة و`payment-policies-accepted` بلا أمثلة، لأن ردودها فيها بيانات موظفين أو مستخدمين، كما في 1.8.0.
+- `rpc.yaml` بـ125 دالة، مولد بـ`build_rpc.mjs` و`RPC_FUNCTIONS_JSON`:
+  - 102 دالة لم تتغير، أعيد بناؤها من `rpc.yaml` السابق وتطابقت بصمتها (md5) مع قائمة مشروع التطوير.
+  - 23 دالة جديدة أو متغيرة من مشروع التطوير.
+  - بصمة ترتيب الأسماء مطابقة لترتيب القاعدة.
+  - المحذوف من الملف: سطر الإصدار، ووصف `accept_policies` القديم ووسيطه، ووصف `begin_listing_payment` القديم وملاحظته.
+- `generated/database.types.ts`:
+  - حُدّث بسكربت يضيف إلى الملف القائم الجداول الثلاثة والأعمدة الجديدة والدوال الإحدى والعشرين الجديدة أو المتغيرة (العامة الأربع، والإدارية الخمس عشرة، و`accept_payment_policies`، و`accept_policies` بوسيطها الجديد) وقيم `policy_kind`، بدل إعادة توليده كاملًا.
+  - `id` في `policy_consents` بنوع `never` عند الإدخال والتعديل.
+  - اللوحة تمر بـ`tsc -b`. يوصى بمقارنته بمخرج المولد عند التشغيل التالي.
+- `read-surface.md`: الدوال العامة والإدارية الجديدة، والجداول المغلقة، وأعمدة `policy_consents`.
+- مسودات النصوص الست في `supabase/scripts/policies/drafts/`:
+  - حُمّلت على مشروع التطوير مسوداتٍ (القفل 1) بـ`seed_policy_drafts.sql`، وتطابقت بصمة كل نص.
+  - **لم ينشر أي منها**: كلها تحوي علامات استكمال تمنع النشر، والمنشور للعامة ما زال النصين المؤقتين للشروط والخصوصية.
+- اختبارات قاعدة البيانات، شُغلت على مشروع التطوير في معاملات متراجع عنها:
+  - `supabase/tests/database/31_policy_management.test.sql`: ‏124/124.
+  - `99_api_surface` محدث: ‏4/4.
+  - انحدار: `05` ‏27/27، و`09` ‏81/81، و`28` ‏31/31، و`29` ‏46/46.
+  - `10` و`12` و`24` تفشل على مشروع التطوير لأنها تفترض قاعدة فارغة: أعداد كاملة للجداول، ومدير موجود، وإلزام الدفع المفعل، وبحث محفوظ قائم. الفشل سابق ولا علاقة له بهذا الإصدار. سجلت مهمة لجعلها مستقلة عن البيانات.
+
 ## 1.9.0 — 2026-12-15
 
 الدفع داخل التطبيق: بطاقة وApple Pay (TEAM-DEC-021؛ INT-013؛ MOBILE-PAY-INAPP-20261212). **إضافي غير كاسر؛ طبق على مشروع التطوير 2026-12-15 مع دوال Edge الثلاث. (1.8.0 إصدار ADMIN-SYNC-20261214 في origin/main.)**

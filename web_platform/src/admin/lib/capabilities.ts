@@ -15,6 +15,10 @@ export const CAPABILITIES = [
   'stats.read',
   'promotions.manage',
   'payments.read',
+  'policies.view',
+  'policies.edit',
+  'policies.publish',
+  'policies.consents.read',
 ] as const
 
 export type Capability = (typeof CAPABILITIES)[number]
@@ -35,6 +39,10 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   'stats.read': 'التقارير التجميعية',
   'promotions.manage': 'الدعايات التجارية',
   'payments.read': 'المدفوعات والاشتراكات (اطلاع)',
+  'policies.view': 'السياسات (اطلاع)',
+  'policies.edit': 'تحرير مسودات السياسات',
+  'policies.publish': 'اعتماد السياسات ونشرها وبيانات المنشأة',
+  'policies.consents.read': 'سجل الموافقات على السياسات',
 }
 
 export const ROLE_LABELS: Record<StaffRole, string> = {

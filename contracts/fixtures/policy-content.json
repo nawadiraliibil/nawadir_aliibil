@@ -1,0 +1,130 @@
+{
+  "description": "حالات مطابقة عارض نصوص السياسات (api/policy-content.md). problems وpublish_problems وplain تطابق الخادم (private.policy_content_problems وpolicy_plain_text، تحقق على مشروع التطوير 2026-12-16)، وhtml وtoc مرجع العارض المشترك (web_platform/landing/lib/policy-markdown.mjs). عارض الجوال يطابق البنية (العناوين والمعرفات والقوائم والروابط والعلامات) لا نص HTML حرفيًا.",
+  "version": "1.10.0",
+  "cases": [
+    {
+      "name": "heading_paragraph_bold",
+      "content": "## التعريف\n\nفقرة فيها **نص عريض** ونص عادي.",
+      "problems": [],
+      "publish_problems": [],
+      "html": "<h2 id=\"sec-1\">التعريف</h2>\n<p>فقرة فيها <strong>نص عريض</strong> ونص عادي.</p>",
+      "toc": [
+        {
+          "id": "sec-1",
+          "level": 2,
+          "text": "التعريف"
+        }
+      ],
+      "plain": "التعريف\n\nفقرة فيها نص عريض ونص عادي."
+    },
+    {
+      "name": "subheading_ids",
+      "content": "## الأول\n\n### فرع\n\nنص الفرع هنا.\n\n## الثاني\n\nنص القسم الثاني.",
+      "problems": [],
+      "publish_problems": [],
+      "html": "<h2 id=\"sec-1\">الأول</h2>\n<h3 id=\"sec-1-1\">فرع</h3>\n<p>نص الفرع هنا.</p>\n<h2 id=\"sec-2\">الثاني</h2>\n<p>نص القسم الثاني.</p>",
+      "toc": [
+        {
+          "id": "sec-1",
+          "level": 2,
+          "text": "الأول"
+        },
+        {
+          "id": "sec-1-1",
+          "level": 3,
+          "text": "فرع"
+        },
+        {
+          "id": "sec-2",
+          "level": 2,
+          "text": "الثاني"
+        }
+      ],
+      "plain": "الأول\n\nفرع\n\nنص الفرع هنا.\n\nالثاني\n\nنص القسم الثاني."
+    },
+    {
+      "name": "bullet_and_ordered_lists",
+      "content": "قائمة نقطية:\n\n- البند أ\n- البند ب\n\n1. الخطوة الأولى\n2. الخطوة الثانية",
+      "problems": [],
+      "publish_problems": [],
+      "html": "<p>قائمة نقطية:</p>\n<ul><li>البند أ</li><li>البند ب</li></ul>\n<ol><li>الخطوة الأولى</li><li>الخطوة الثانية</li></ol>",
+      "toc": [],
+      "plain": "قائمة نقطية:\n\n• البند أ\n• البند ب\n\n1. الخطوة الأولى\n2. الخطوة الثانية"
+    },
+    {
+      "name": "ordered_list_start",
+      "content": "3. البند الثالث\n4. البند الرابع",
+      "problems": [],
+      "publish_problems": [],
+      "html": "<ol start=\"3\"><li>البند الثالث</li><li>البند الرابع</li></ol>",
+      "toc": [],
+      "plain": "3. البند الثالث\n4. البند الرابع"
+    },
+    {
+      "name": "allowed_links",
+      "content": "راجع [الشروط](/terms) أو راسلنا على [البريد](mailto:info@nawaderalibil.com) أو [الهيئة](https://sdaia.gov.sa) أو [اتصل](tel:+966500000000).",
+      "problems": [],
+      "publish_problems": [],
+      "html": "<p>راجع <a href=\"/terms\">الشروط</a> أو راسلنا على <a href=\"mailto:info@nawaderalibil.com\">البريد</a> أو <a href=\"https://sdaia.gov.sa\" rel=\"noopener noreferrer\" target=\"_blank\">الهيئة</a> أو <a href=\"tel:+966500000000\">اتصل</a>.</p>",
+      "toc": [],
+      "plain": "راجع الشروط (/terms) أو راسلنا على البريد (info@nawaderalibil.com) أو الهيئة (https://sdaia.gov.sa) أو اتصل (+966500000000)."
+    },
+    {
+      "name": "unsafe_link_stays_text",
+      "content": "انقر [هنا](javascript:alert(1)) لمتابعة القراءة الآن.",
+      "problems": [
+        "bad_link"
+      ],
+      "publish_problems": [
+        "bad_link"
+      ],
+      "html": "<p>انقر [هنا](javascript:alert(1)) لمتابعة القراءة الآن.</p>",
+      "toc": []
+    },
+    {
+      "name": "html_is_escaped",
+      "content": "<script>alert(1)</script> نص يكفي للاختبار & رموز \"خاصة\".",
+      "problems": [
+        "html_not_allowed"
+      ],
+      "publish_problems": [
+        "html_not_allowed"
+      ],
+      "html": "<p>&lt;script&gt;alert(1)&lt;/script&gt; نص يكفي للاختبار &amp; رموز &quot;خاصة&quot;.</p>",
+      "toc": []
+    },
+    {
+      "name": "placeholder_marked",
+      "content": "تدير المنصة [[يُستكمل: الاسم النظامي]] وفق هذه الشروط.",
+      "problems": [],
+      "publish_problems": [
+        "placeholders"
+      ],
+      "html": "<p>تدير المنصة <mark class=\"ph\" title=\"يستكمل قبل النشر\">[[يُستكمل: الاسم النظامي]]</mark> وفق هذه الشروط.</p>",
+      "toc": [],
+      "plain": "تدير المنصة [[يُستكمل: الاسم النظامي]] وفق هذه الشروط."
+    },
+    {
+      "name": "too_short",
+      "content": "نص قصير",
+      "problems": [
+        "too_short"
+      ],
+      "publish_problems": [
+        "too_short"
+      ],
+      "html": "<p>نص قصير</p>",
+      "toc": [],
+      "plain": "نص قصير"
+    },
+    {
+      "name": "line_breaks_join_paragraph",
+      "content": "سطر أول في الفقرة\nسطر ثان في الفقرة نفسها.",
+      "problems": [],
+      "publish_problems": [],
+      "html": "<p>سطر أول في الفقرة سطر ثان في الفقرة نفسها.</p>",
+      "toc": [],
+      "plain": "سطر أول في الفقرة\nسطر ثان في الفقرة نفسها."
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/policy-consent-admin.schema.json",
+  "title": "عنصر في رد admin_list_policy_consents",
+  "description": "لا أرقام هواتف. حقول الدفع لسياق PAYMENT فقط.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "user_id",
+    "user_display_name",
+    "document_id",
+    "kind",
+    "version",
+    "accepted_at",
+    "context",
+    "channel",
+    "listing_id",
+    "quoted_amount_halalas",
+    "quoted_period_days"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "user_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "user_display_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "document_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "kind": {
+      "enum": [
+        "TERMS",
+        "PRIVACY",
+        "PAYMENT_REFUND",
+        "ADVERTISING",
+        "COMPLAINTS",
+        "ACCOUNT_DELETION"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "accepted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "context": {
+      "enum": [
+        "ACCOUNT",
+        "PAYMENT"
+      ]
+    },
+    "channel": {
+      "anyOf": [
+        {
+          "enum": [
+            "WEB",
+            "ANDROID",
+            "IOS"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "listing_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "quoted_amount_halalas": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "description": "بالهللات (100 = ريال)"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "quoted_period_days": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

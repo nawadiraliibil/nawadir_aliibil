@@ -15,6 +15,10 @@
     "audit.read",
     "stats.read",
     "promotions.manage",
-    "payments.read"
+    "payments.read",
+    "policies.view",
+    "policies.edit",
+    "policies.publish",
+    "policies.consents.read"
   ]
 }

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nawadiraliibil.example/contracts/schemas/payment-policies-accepted.schema.json",
+  "title": "رد accept_payment_policies",
+  "description": "الموافقة صالحة حتى valid_until لبدء الدفع (create-payment).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "listing_id",
+    "accepted_at",
+    "valid_until",
+    "amount_halalas",
+    "currency",
+    "period_days",
+    "document_ids"
+  ],
+  "properties": {
+    "listing_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "accepted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "valid_until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "amount_halalas": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "بالهللات (100 = ريال)"
+    },
+    "currency": {
+      "const": "SAR"
+    },
+    "period_days": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "document_ids": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    }
+  }
+}

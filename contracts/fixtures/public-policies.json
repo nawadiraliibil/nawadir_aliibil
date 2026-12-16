@@ -1,0 +1,26 @@
+[
+  {
+    "kind": "TERMS",
+    "slug": "terms",
+    "title": "شروط الاستخدام (نص مؤقت)",
+    "name_ar": "الشروط والأحكام",
+    "summary": null,
+    "version": 1,
+    "document_id": 1,
+    "effective_at": "2026-11-22T15:59:08.93985+00:00",
+    "published_at": "2026-11-22T15:59:08.93985+00:00",
+    "is_placeholder": true
+  },
+  {
+    "kind": "PRIVACY",
+    "slug": "privacy",
+    "title": "سياسة الخصوصية (نص مؤقت)",
+    "name_ar": "سياسة الخصوصية",
+    "summary": null,
+    "version": 1,
+    "document_id": 2,
+    "effective_at": "2026-11-22T15:59:08.93985+00:00",
+    "published_at": "2026-11-22T15:59:08.93985+00:00",
+    "is_placeholder": true
+  }
+]

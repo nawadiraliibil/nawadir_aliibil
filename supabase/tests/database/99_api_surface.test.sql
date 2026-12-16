@@ -12,7 +12,8 @@ select bag_eq(
       and has_function_privilege('anon', p.oid, 'execute')$$,
   $$values ('get_published_settings'), ('get_current_policies'), ('storage_object_is_public'),
            ('search_listings'), ('resolve_listing_ref'), ('get_listing'), ('record_listing_view'),
-           ('list_active_promotions'), ('record_promotion_event')$$,
+           ('list_active_promotions'), ('record_promotion_event'),
+           ('get_public_policies'), ('get_public_policy'), ('get_business_profile'), ('get_payment_terms')$$,
   'دوال public المتاحة لـanon');
 
 select bag_eq(
@@ -53,7 +54,15 @@ select bag_eq(
            ('admin_payment_stats'), ('admin_get_listing_subscription'),
            ('list_active_promotions'), ('record_promotion_event'),
            ('admin_list_promotions'), ('admin_get_promotion'), ('admin_save_promotion'),
-           ('admin_set_promotion_status'), ('admin_get_promotion_settings'), ('admin_update_promotion_settings')$$,
+           ('admin_set_promotion_status'), ('admin_get_promotion_settings'), ('admin_update_promotion_settings'),
+           ('get_public_policies'), ('get_public_policy'), ('get_business_profile'), ('get_payment_terms'),
+           ('accept_payment_policies'),
+           ('admin_list_policies'), ('admin_get_policy'), ('admin_list_policy_versions'),
+           ('admin_get_policy_version'), ('admin_save_policy_draft'), ('admin_discard_policy_draft'),
+           ('admin_restore_policy_version'), ('admin_publish_policy'), ('admin_cancel_scheduled_policy'),
+           ('admin_set_policy_archived'), ('admin_policy_consent_stats'), ('admin_list_policy_consents'),
+           ('admin_get_business_profile'), ('admin_update_business_profile'),
+           ('admin_set_payment_policy_consent')$$,
   'دوال public المتاحة لـauthenticated');
 
 select bag_eq(
