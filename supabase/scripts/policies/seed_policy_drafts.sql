@@ -7,7 +7,7 @@ select 'TERMS', $pol$الشروط والأحكام$pol$, $pol$الشروط ال�
 
 ## التعريف بالمنصة
 
-نوادر الإبل منصة إلكترونية، تطبيقًا للجوال وموقعًا على الإنترنت، مخصصة لإعلانات مزاين الإبل: إعلانات البيع بسعر محدد، والإعلان عن المزادات الحضورية. تدير المنصة [[يُستكمل: الاسم النظامي للمنشأة كما في السجل التجاري أو وثيقة العمل الحر]]، وتظهر بيانات المنشأة ووسائل التواصل معها في صفحة [التواصل والشكاوى](/contact).
+نوادر الإبل منصة إلكترونية، تطبيقًا للجوال وموقعًا على الإنترنت، مخصصة لإعلانات مزاين الإبل: إعلانات البيع بسعر محدد، والإعلان عن المزادات الحضورية. تدير المنصة مؤسسة نوادر البل (الرقم الوطني الموحد 7055680719)، وتظهر بيانات المنشأة ووسائل التواصل معها في صفحة [التواصل والشكاوى](/contact).
 
 باستخدامك المنصة أو إنشائك حسابًا فيها فإنك تقر بأنك قرأت هذه الشروط ووافقت عليها، وعلى [سياسة الخصوصية](/privacy)، و[سياسة الدفع والاسترداد](/refund-policy)، و[سياسة نشر الإعلانات](/advertising-policy).
 
@@ -89,7 +89,7 @@ $pol$,
   (select d.id from private.current_policy_documents() d where d.kind = 'TERMS')
 where not exists (select 1 from public.policy_drafts dr where dr.kind = 'TERMS');
 select private.audit(null, 'policy.draft_seeded', 'policy', 'TERMS',
-  pg_catalog.jsonb_build_object('source', 'supabase/scripts/policies', 'content_length', 5613))
+  pg_catalog.jsonb_build_object('source', 'supabase/scripts/policies', 'content_length', 5587))
 where exists (select 1 from public.policy_drafts dr where dr.kind = 'TERMS' and dr.created_by is null
   and dr.lock_version = 1 and dr.created_at = now());
 
@@ -98,7 +98,7 @@ select 'PRIVACY', $pol$سياسة الخصوصية$pol$, $pol$البيانات �
 
 ## من نحن
 
-توضح هذه السياسة كيف تجمع منصة نوادر الإبل بياناتك الشخصية وتستخدمها وتحفظها وتشاركها، وما حقوقك فيها. جهة التحكم في بياناتك هي [[يُستكمل: الاسم النظامي للمنشأة]]، ويمكنك التواصل معنا بشأن بياناتك عبر [info@nawaderalibil.com](mailto:info@nawaderalibil.com). تظهر بقية بيانات المنشأة في صفحة [التواصل والشكاوى](/contact).
+توضح هذه السياسة كيف تجمع منصة نوادر الإبل بياناتك الشخصية وتستخدمها وتحفظها وتشاركها، وما حقوقك فيها. جهة التحكم في بياناتك هي مؤسسة نوادر البل، ويمكنك التواصل معنا بشأن بياناتك عبر [info@nawaderalibil.com](mailto:info@nawaderalibil.com). تظهر بقية بيانات المنشأة في صفحة [التواصل والشكاوى](/contact).
 
 ## البيانات التي نجمعها
 
@@ -183,7 +183,7 @@ $pol$,
   (select d.id from private.current_policy_documents() d where d.kind = 'PRIVACY')
 where not exists (select 1 from public.policy_drafts dr where dr.kind = 'PRIVACY');
 select private.audit(null, 'policy.draft_seeded', 'policy', 'PRIVACY',
-  pg_catalog.jsonb_build_object('source', 'supabase/scripts/policies', 'content_length', 4997))
+  pg_catalog.jsonb_build_object('source', 'supabase/scripts/policies', 'content_length', 4979))
 where exists (select 1 from public.policy_drafts dr where dr.kind = 'PRIVACY' and dr.created_by is null
   and dr.lock_version = 1 and dr.created_at = now());
 

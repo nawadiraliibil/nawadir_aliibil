@@ -8,9 +8,9 @@ ADMIN-POLICIES-20261216 — 2026-12-16 (Asia/Riyadh). القرارات: TEAM-DEC
 
 | # | البند | الحالة | المسؤول |
 |---|---|---|---|
-| 1 | سجل تجاري أو وثيقة عمل حر سارية (تشترطها ميسر) | غير متوفر في المشروع | المالك |
+| 1 | سجل تجاري أو وثيقة عمل حر سارية (تشترطها ميسر) | **متوفر:** مؤسسة نوادر البل، الرقم الوطني الموحد 7055680719، مؤسسة، نشط (شهادة 06/12/2026) | — |
 | 2 | حساب بنكي تجاري باسم المنشأة لتسوية المبالغ | غير متوفر | المالك |
-| 3 | بيانات المنشأة: الاسم القانوني، ورقم السجل، والرقم الوطني الموحد، والعنوان الوطني، ورقم خدمة العملاء، وساعات العمل | فارغة في اللوحة: السياسات ← بيانات المنشأة | المالك يدخلها من الوثائق الرسمية |
+| 3 | بيانات المنشأة: الاسم القانوني، ورقم السجل، والرقم الوطني الموحد، والعنوان الوطني، ورقم خدمة العملاء، وساعات العمل | **أدخلت 2026-12-16:** الاسم القانوني والرقمان. **ناقص:** العنوان الوطني، ورقم خدمة العملاء، وساعات العمل | المالك يدخلها من اللوحة: السياسات ← بيانات المنشأة |
 | 4 | ضريبة القيمة المضافة: هل المنشأة مسجلة؟ (إلزامي فوق 375 ألف ريال سنويًا) | قرار مفتوح | المالك ومحاسب |
 | 5 | نشر الشروط والخصوصية والدفع والاسترداد والتواصل على `nawaderalibil.com` | مسودات فيها علامات استكمال | المالك يعتمد، ثم النشر من اللوحة |
 | 6 | الموقع على الإنتاج: ترحيلات 1.10.0 على قاعدة الإنتاج، ومتغيرا البيئة في Vercel، ثم الرفع | لم ينفذ (INT-016 البند 7) | بموافقة المالك |
@@ -35,7 +35,7 @@ ADMIN-POLICIES-20261216 — 2026-12-16 (Asia/Riyadh). القرارات: TEAM-DEC
 > - It is offered as a mobile app (Android and iOS) and a website: https://nawaderalibil.com.
 > - Registered users publish listings for camels they offer at a fixed price, or announce in-person auctions that take place outside the platform.
 > - Visitors browse listings by breed, region and price, and contact the advertiser directly through in-app chat, a phone call or WhatsApp.
-> - Legal entity: [legal name], CR [number], national address [address].
+> - Legal entity: مؤسسة نوادر البل (sole proprietorship), CR / unified national number 7055680719, national address [address].
 >
 > **2. What we charge for**
 >
@@ -57,7 +57,7 @@ ADMIN-POLICIES-20261216 — 2026-12-16 (Asia/Riyadh). القرارات: TEAM-DEC
 > 1. The advertiser prepares a listing in the app and chooses "Pay and publish". The app shows the service summary (SAR 23, 30 days, manual renewal). The advertiser accepts the Terms and the Payment & Refund Policy; our server records that acceptance with the policy versions, amount and period.
 > 2. Payment is made in the app by card (mada, Visa, Mastercard) or Apple Pay, through Moyasar's official SDK. Earlier app versions use Moyasar's hosted invoice page. Card data goes from the device to Moyasar directly; it never reaches our servers and cards are not saved.
 > 3. Our server confirms each payment with Moyasar by retrieving it with our secret key and matching the amount and currency. The `payment_paid` webhook serves as a backup. Only then is the listing published or renewed for 30 days. Each payment is linked to one listing and counted once.
-> 4. Moyasar settles the collected amounts, net of its fees, to our business bank account [bank, account holder name]. No funds are transferred to other users.
+> 4. Moyasar settles the collected amounts, net of its fees, to the business bank account of مؤسسة نوادر البل [bank]. No funds are transferred to other users.
 > 5. Refunds are issued from the Moyasar dashboard to the original payment method, under our published Payment & Refund Policy.
 >
 > **5. Transaction description**
@@ -85,7 +85,7 @@ ADMIN-POLICIES-20261216 — 2026-12-16 (Asia/Riyadh). القرارات: TEAM-DEC
 > We are happy to provide any further documents.
 >
 > Kind regards,
-> [name, title] — [legal name]
+> [name, title] — مؤسسة نوادر البل
 
 ## 3. وصف العملية المقترح
 
